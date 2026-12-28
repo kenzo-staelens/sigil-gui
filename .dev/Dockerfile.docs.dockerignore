@@ -1,0 +1,3 @@
+# Build context is the repository root; only docs/requirements.txt is needed.
+*
+!docs/requirements.txt

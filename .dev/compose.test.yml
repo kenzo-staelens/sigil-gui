@@ -1,0 +1,30 @@
+# Test matrix: one service per Python version. SIGIL_REF picks the sigil git ref (empty = default branch).
+#   docker compose -f .dev/compose.test.yml run --rm py312
+#   SIGIL_REF=v1.8.0 docker compose -f .dev/compose.test.yml run --rm py313
+name: sigil-ui-test
+
+x-build: &build
+  context: ..
+  dockerfile: .dev/Dockerfile.test
+
+services:
+  py311:
+    build:
+      <<: *build
+      args:
+        PYTHON_VERSION: "3.11"
+        SIGIL_REF: ${SIGIL_REF:-}
+
+  py312:
+    build:
+      <<: *build
+      args:
+        PYTHON_VERSION: "3.12"
+        SIGIL_REF: ${SIGIL_REF:-}
+
+  py313:
+    build:
+      <<: *build
+      args:
+        PYTHON_VERSION: "3.13"
+        SIGIL_REF: ${SIGIL_REF:-}

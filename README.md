@@ -3,11 +3,12 @@
 Web UI to manage a repository of [sigil](https://github.com/kenzo-staelens/sigil) projects.
 
 ```
-py main.py [--host 127.0.0.1] [--port 8000] [--data ./data] [--accounts | --auth admin:password] [--config sigil-ui.toml]
-py main.py --accounts --reset-admin <username>   # new admin password, printed once; then exit
+python3 main.py [--host 127.0.0.1] [--port 8000] [--data ./data] [--accounts | --auth admin:password] [--config sigil-ui.toml]
+python3 main.py --accounts --reset-admin <username>   # new admin password, printed once; then exit
 ```
 
-No install step: on first run, missing dependencies (`sigil-cli`, `pyyaml`) are vendored into `./.deps`
+Installed: `pip install .` then `sigil-ui <same flags>` (or `python -m sigil_ui`). Without an install, `python3 main.py`
+works from this folder: missing dependencies (`sigil-cli`, `pyyaml`) are vendored into `./.deps` on first run
 (nothing touches your site-packages). Needs Python 3.11+ and pip once, plus network that first time.
 
 ## What it does
@@ -226,7 +227,9 @@ Multiple users and mentions: `LOAD_USERS=4` makes the admin create accounts `lt1
 ## Layout
 
 ```
-main.py                     entry point
+main.py                     entry point (stub, runs sigil_ui/cli.py)
+sigil_ui/cli.py             flags, --reset-admin, server start
+sigil_ui/__main__.py        python -m sigil_ui
 sigil_ui/bootstrap.py       dependency vendoring
 sigil_ui/model/             files <-> editable view, paths, yaml
 sigil_ui/store/             filesystem store, zip import/export

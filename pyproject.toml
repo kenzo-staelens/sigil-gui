@@ -9,6 +9,9 @@ description = "Web UI to manage a repository of sigil projects"
 requires-python = ">=3.11"
 dependencies = ["sigil-cli>=1.8.0", "pyyaml>=6"]
 
+[project.scripts]
+sigil-ui = "sigil_ui.cli:main"
+
 [tool.setuptools.packages.find]
 include = ["sigil_ui*"]
 

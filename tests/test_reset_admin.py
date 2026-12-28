@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import main  # noqa: E402
+from sigil_ui import cli  # noqa: E402
 from sigil_ui.auth.passwords import hash_password, verify_password  # noqa: E402
 from sigil_ui.auth.store import AuthStore  # noqa: E402
 from sigil_ui.config import Settings  # noqa: E402
@@ -28,7 +28,7 @@ class ResetAdminTest(unittest.TestCase):
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = main.reset_admin(Settings.from_args(['--data', str(data), '--accounts', '--reset-admin', 'root']))
+            code = cli.reset_admin(Settings.from_args(['--data', str(data), '--accounts', '--reset-admin', 'root']))
         self.assertEqual(code, 0)
         password = out.getvalue().split(': ', 1)[1].strip()
         self.assertTrue(verify_password(password, store.password_hash('root')[1]))
@@ -38,7 +38,7 @@ class ResetAdminTest(unittest.TestCase):
 
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = main.reset_admin(Settings.from_args(['--data', str(data), '--accounts', '--reset-admin', 'bob']))
+            code = cli.reset_admin(Settings.from_args(['--data', str(data), '--accounts', '--reset-admin', 'bob']))
         self.assertEqual(code, 1)
         self.assertIn('not an admin', err.getvalue())
 

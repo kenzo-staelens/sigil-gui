@@ -5,8 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
-DEFAULT_DATA_DIR = PACKAGE_DIR.parent / 'data'
-DEFAULT_CONFIG = PACKAGE_DIR.parent / 'sigil-ui.toml'
+# Source checkout (main.py beside the package): data and config live there. Installed: in the working directory.
+_BASE = PACKAGE_DIR.parent if (PACKAGE_DIR.parent / 'main.py').is_file() else Path.cwd()
+DEFAULT_DATA_DIR = _BASE / 'data'
+DEFAULT_CONFIG = _BASE / 'sigil-ui.toml'
 
 
 def _load_file(path: Path, required: bool) -> dict:
@@ -45,7 +47,7 @@ class Settings:
         def setting(key: str, default):
             return os.getenv(f'SIGIL_UI_{key.upper()}', conf.get(key, default))
 
-        parser = argparse.ArgumentParser(description='sigil repository manager')
+        parser = argparse.ArgumentParser(prog='sigil-ui', description='sigil repository manager')
         parser.add_argument(
             '--config', type=Path, help=f'TOML file with host/port/data/accounts/auth (default {DEFAULT_CONFIG.name}; also SIGIL_UI_CONFIG)'
         )

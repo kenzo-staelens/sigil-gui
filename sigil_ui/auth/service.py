@@ -6,10 +6,10 @@ import re
 import time
 from collections.abc import Mapping
 
-from sigil_ui.errors import AppError, bad_request, forbidden, invalid, too_many, unauthorized
+from sigil_ui.errors import AppError, bad_request, conflict, forbidden, invalid, not_found, too_many, unauthorized
 
 from .access import AccessControl
-from .account_store import TOKEN_PREFIX, session_ref
+from .account_store import TOKEN_PREFIX, iso, session_ref
 from .models import LOCAL, Principal, User
 from .preferences import merged
 from .passwords import DUMMY_HASH, MIN_LENGTH, hash_password, verify_password
@@ -19,6 +19,7 @@ _logger = logging.getLogger(__name__)
 SESSION_COOKIE = 'sigil_session'
 LINKS_COOKIE = 'sigil_links'
 SESSION_TTL = 14 * 24 * 3600
+RESET_TTL = 24 * 3600
 MAX_LINK_TOKENS = 20
 MAX_FAILURES, FAILURE_WINDOW = 10, 300
 SAFE_METHODS = frozenset({'GET', 'HEAD'})  # the only methods an access token may be used for
@@ -123,6 +124,38 @@ class AuthService:
         """Every other session of the account ends; ``keep_session`` (the caller's own) stays."""
         self._check_credentials(name, current)
         self.set_password(name, new, keep_session)
+
+    def delete_own_account(self, name: str, password: str) -> None:
+        """Sessions, tokens and preferences go; sigils stay (``store.delete_user``). Team owners and the last admin must act first."""
+        assert self.store is not None
+        self._check_credentials(name, password)
+        self.store.delete_user(name, keep_an_admin=True)  # the last-admin 409 is raised inside its transaction
+        _logger.info('%s deleted their account', name)
+
+    # -- password reset links ---------------------------------------------------------
+    def issue_reset(self, admin: str, name: str) -> dict:
+        """A one-time link for ``name``. The secret is returned once; only its hash is stored."""
+        assert self.store is not None
+        found = self.store.user(name)
+        if found is None:
+            raise not_found(f'user {name!r}')
+        if found.disabled:
+            raise conflict(f'{name!r} is disabled: enable the account before issuing a reset link')
+        secret, expires = self.store.issue_reset(name, admin, RESET_TTL)
+        _logger.info('%s issued a password reset link for %s', admin, name)
+        return {'token': secret, 'expires_at': iso(expires), 'path': f'/#/reset?token={secret}'}
+
+    def redeem_reset(self, token: str, password: str) -> str:
+        """Sets the password from a reset link and ends the account's sessions and tokens. Returns the username. Does not sign in."""
+        assert self.store is not None
+        if self.store.peek_reset(token) is None:  # checked before the costly hash, so junk tokens cost nothing
+            raise invalid('invalid or expired reset link')
+        hashed = hash_password(check_password(password))  # a weak password is refused before the link is spent
+        user = self.store.redeem_reset(token, hashed)  # the spend itself is atomic: a link used meanwhile still fails here
+        if user is None:
+            raise invalid('invalid or expired reset link')
+        _logger.info('%s reset their password from a reset link', user)
+        return user
 
     # -- account settings ----------------------------------------------------------
     def preferences(self, name: str) -> dict:

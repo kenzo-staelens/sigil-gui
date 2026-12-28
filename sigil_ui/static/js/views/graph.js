@@ -9,7 +9,6 @@ import { toast, toastError } from '../components/toast.js';
 import { h, setChildren } from '../dom.js';
 import { navigate } from '../router.js';
 import { session } from '../session.js';
-import { focusSubgraph } from './graph-focus.js';
 
 const MISSING_PREFIX = 'missing:';
 const PORT_IN = { id: 'requires', label: 'depends on', kind: 'dep' };
@@ -141,20 +140,22 @@ export async function mount(container, { query = {} } = {}) {
 
   async function load() {
     try {
-      const full = await api.graph();
-      const sub = focus ? focusSubgraph(full, focus) : full;
-      if (!sub) return renderUnknown(); // also covers sigils hidden from this account
-      data = showAll ? full : sub;
+      const payload = await (focus && !showAll ? api.graph(focus) : api.graph());
+      // 404 for an unknown or hidden focus; with showAll the full graph may not hold it
+      if (focus && !payload.nodes.some((s) => s.name === focus)) return renderUnknown();
+      data = payload;
       empty.hidden = true;
       split.hidden = false;
       editor.setGraph(toGraph(data));
       banner.hidden = !data.cycle;
       banner.textContent = data.cycle ? `Circular dependency: ${data.cycle.join(' → ')}` : '';
-      renderHead(data.nodes.length, full.nodes.length);
+      renderHead(data.nodes.length, data.total);
       if (focus && data.nodes.length === 1 && !data.missing.length && !showAll) renderIsolated();
       else requestAnimationFrame(() => { editor.fit(); markFocus(); });
       renderSide();
-    } catch (e) { toastError(e); }
+    } catch (e) {
+      if (e.status === 404) renderUnknown(); else toastError(e);
+    }
   }
 
   function markFocus() {

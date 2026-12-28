@@ -18,7 +18,7 @@
 .issue-toggle:hover { background: var(--surface-3); color: var(--text); }
 .issue-toggle[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .issue-toggle-open .icon { color: var(--ok); }
-.issue-toggle-closed .icon { color: var(--done); }
+.issue-toggle-closed .icon { color: var(--muted); }
 .issue-toggle-count { font-weight: 400; color: var(--muted); }
 .issue-toggle[aria-pressed="true"] .issue-toggle-count { color: var(--text); }
 .issue-list-wrap .result-count { margin: 8px 0 0; }
@@ -30,7 +30,8 @@
 .issue-row:hover { background: var(--surface-2); }
 .issue-state-icon { flex: none; display: inline-flex; }
 .issue-state-icon.issue-state-open { color: var(--ok); }
-.issue-state-icon.issue-state-closed { color: var(--done); }
+.issue-state-icon.issue-state-resolved { color: var(--ok); }
+.issue-state-icon.issue-state-closed { color: var(--muted); }
 .issue-row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .issue-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .issue-title { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
@@ -89,6 +90,12 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .assign-picker { display: block; width: 100%; }
 .assign-picker input { width: 100%; }
 .issue-thread { display: grid; gap: 16px; }
+.issue-event { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 4px; font-size: 13px; }
+.issue-event .icon { flex: none; }
+.chip.issue-state-closed { color: var(--muted); }
+.chip.issue-state-resolved { background: color-mix(in srgb, var(--ok) 15%, transparent); color: color-mix(in srgb, var(--ok) 65%, var(--text));
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.issue-resolve { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
 .issue-comment { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; }
 .issue-comment-head { display: flex; align-items: center; gap: 4px; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border);
   border-radius: var(--radius) var(--radius) 0 0; flex-wrap: wrap; }
@@ -138,8 +145,6 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .notif-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--radius);
   color: var(--text); text-decoration: none; border: 1px solid transparent; }
 .notif-bell:hover { background: var(--surface-2); border-color: var(--border); }
-.notif-badge { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent);
-  color: var(--accent-ink); font-size: 11px; line-height: 16px; font-weight: 600; text-align: center; }
 
 /* notifications page */
 .notif-tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }

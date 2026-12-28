@@ -4,7 +4,7 @@ import { avatar } from './avatar.js';
 import { findForm, pager } from './find-form.js';
 import { plural, when } from './format.js';
 import { icon } from './icons.js';
-import { labelChips } from './issue-labels.js';
+import { ISSUE_STATES, issueView, labelChips } from './issue-labels.js';
 import { dropdown, menuItem, menuSeparator } from './menu.js';
 
 export { when };
@@ -12,15 +12,15 @@ export { when };
 /** One row, one line of title plus one muted meta line. The state icon is the only state signal (no pill). */
 function issueRow(item, { showSigil, onOpen, onLabel }) {
   const href = issueHref(item.sigil, item.number);
-  const open = item.state === 'open';
   const link = h('a', { href, class: 'issue-title', onclick: onOpen && ((event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button) return; // keep "open in new tab"
     event.preventDefault();
     onOpen(item);
   }) }, item.title);
+  const view = issueView(item.state, item.resolution);
   return h('li', { class: 'issue-row' },
-    h('span', { class: `issue-state-icon issue-state-${item.state}`, role: 'img', 'aria-label': open ? 'Open' : 'Closed' },
-      icon(open ? 'issue-open' : 'issue-closed')),
+    h('span', { class: `issue-state-icon issue-state-${view.key}`, role: 'img', 'aria-label': view.label },
+      icon(view.icon)),
     h('div', { class: 'issue-row-main' },
       h('div', { class: 'issue-row-title' }, link, labelChips(item.labels, { colors: item.label_colors, onPick: onLabel })),
       h('div', { class: 'issue-row-meta muted' },
@@ -81,11 +81,9 @@ export function issueList({ load, state, showSigil = false, onOpen, onChange = (
     ]);
   });
 
-  const drawToggle = (counts) => setChildren(toggle, ['open', 'closed'].map((s) => {
-    const name = s === 'open' ? 'Open' : 'Closed';
-    return h('button', { type: 'button', class: `issue-toggle issue-toggle-${s}`, 'aria-pressed': String(view.state === s), onclick: () => setState(s) },
-      icon(s === 'open' ? 'issue-open' : 'issue-closed'), ` ${name} `, h('span', { class: 'issue-toggle-count' }, counts ? String(counts[s]) : ''));
-  }));
+  const drawToggle = (counts) => setChildren(toggle, Object.entries(ISSUE_STATES).map(([s, meta]) =>
+    h('button', { type: 'button', class: `issue-toggle issue-toggle-${s}`, 'aria-pressed': String(view.state === s), onclick: () => setState(s) },
+      icon(meta.icon), ` ${meta.label} `, h('span', { class: 'issue-toggle-count' }, counts ? String(counts[s]) : ''))));
 
   const drawFilters = () => {
     if (labelMenu) setChildren(labelMenu.querySelector('summary'), icon('tag', { size: 14 }), view.label ? `Label: ${view.label}` : 'Label');

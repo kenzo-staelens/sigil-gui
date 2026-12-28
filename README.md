@@ -21,10 +21,11 @@ No install step: on first run, missing dependencies (`sigil-cli`, `pyyaml`) are 
 - **Files**: any file inside a sigil's folders is editable (scripts, data, ...). Python gets a live syntax check; a script can be
   marked as a *helper* (imported by others, not a command; stored as a `# sigil-ui: helper` comment in the file).
 - **Dependency graph**: opened from a sigil (*Dependencies*): that sigil with everything it depends on and everything that depends on it (*Show everything* for all); `depends` are edges, draw/delete edges to edit, circular and missing
-  dependencies are flagged.
+  dependencies are flagged. `GET /api/graph?focus=<name>` returns only that sigil's neighbourhood (`total` is the whole graph's size; 404 for an unknown or unviewable sigil).
 - **Web datasource** (read only, for sigil clients that can't see a local registry):
   `/registry/index.json`, `/registry/<name>/files.json`, `/registry/<name>/<path>`, `/registry/<name>.zip`.
-  `sigil_ui/client/web_source.py` is the matching sigil `DataSource` (self-contained, copy it where you need it).
+  `sigil_ui/client/web_source.py` is the matching sigil `DataSource` (self-contained, copy it where you need it). Its
+  `WebScriptSource` loads a sigil's scripts from the same root (sigil 1.8+), see *Export* for the limits.
 
 ## Accounts and sharing
 
@@ -36,16 +37,22 @@ that admin if there are no accounts yet; `--accounts` turns it on for an existin
 - **Roles**: *site admins* run the product (all accounts, every team and sigil, under *Admin*). Anyone can **register** an account
   (turn off with `registration = false` / `--no-registration` / `SIGIL_UI_REGISTRATION=0`; admins can still create accounts).
 - **Teams** (*Teams* page): any account can create one and becomes its single **owner**. The owner appoints **team admins**, who add and
-  remove plain members; only the owner promotes admins, renames/deletes the team or transfers ownership. Members can leave. An account can be in
-  any number of teams. The team page has three panels: **Sigils** (the team's sigils, paged; *New sigil* for members), **Collections** (its
+  remove members and **viewers**; only the owner promotes admins, renames/deletes the team or transfers ownership. Members can leave. An account
+  can be in any number of teams.
+  - **Viewer** (read only): sees the team's sigils and collections, opens issues and comments on them. Cannot edit, create, fork or import
+    into the team, put sigils in team collections or share to the team. A site admin who is a viewer in the team is not its manager.
+    Older builds read an unknown role as *member*: after a rollback, viewers can write.
+
+  The team page has three panels: **Sigils** (the team's sigils, paged; *New sigil* for members), **Collections** (its
   collection tree; *Manage collections*) and **Members**. Deleting a team that owns sigils asks who takes them over (see *Team-owned sigils*).
 - A new sigil is **private** to its creator, or **team-owned** when it is created for a team. Owners (and site admins) pick the level in the sigil's
   *Settings*: **private** (only me), **team** (one of your own teams; its members can edit) or **global** (anyone, no sign-in, read only). A share link is separate.
   A team-owned sigil has no *team* level: its *Private* means the team's members. Personal sigils with the *team* level keep working; nothing is converted.
 - **Team-owned sigils** (*New sigil* → *Owner*: Me or a team you belong to; a team's *New sigil* preselects that team). `owner` stays the creator
   (authorship: "Team X · created by Y"); the team is `owner_team`.
-  - **Who sees it**: *Private* = team members of any role can view and edit. *Global* and share links apply as usual.
-  - **Who manages** (settings, visibility, link, hide, rename, delete): the team's owner and admins, the creator while still a member, and site admins.
+  - **Who sees it**: *Private* = team members of any role can view; every member but a viewer can edit. *Global* and share links apply as usual.
+  - **Who manages** (settings, visibility, link, hide, rename, delete, move): the team's owner and admins, the creator while still a member, and
+    site admins. A viewer manages nothing, even as site admin.
   - **Collections**: a team-owned sigil goes into a collection of its own team, or none. Picking a team collection makes the sigil team-owned;
     a personal collection is refused.
   - **Scopes** (`scope=` on `/api/search`): `dashboard` = yours, your teams' sigils, and team-level sigils shared with you; `mine` = your personal
@@ -54,30 +61,42 @@ that admin if there are no accounts yet; `--accounts` turns it on for an existin
     Deleting a user keeps their team-owned sigils and clears only the creator name.
 - **Repository list**: searched and paged on the server (tabs *Yours / Shared with you / Explore*, collection tree in the sidebar,
   typo-tolerant search that runs on Enter or the Search button, not per keystroke; the navbar search opens `#/search` for sigils and teams), so it copes with thousands of sigils; *Fork* can put the copy into a collection. Adding a team member searches accounts as you type
-  (`GET /api/users?q=`). Your account settings (`#/account`, click your name): preferences (theme, default sharing level and default collection), password, active sessions, read-only access tokens for sigil clients, a zip of all your sigils. `GET /api/account` only reads: its preferences are the saved ones with defaults filled in, and `PUT /api/account/preferences` is the only write.
+  (`GET /api/users?q=`). Your account settings (`#/account`, click your name): preferences (theme, default sharing level and default collection, and `rich_rows`: author, usage and update time in sigil lists, on by default), password, active sessions, read-only access tokens for sigil clients, a profile picture, a zip of all your sigils, *Delete account…* (Danger zone panel). `GET /api/account` only reads: its preferences are the saved ones with defaults filled in, and `PUT /api/account/preferences` is the only write.
 
 - **Link sharing**: a secret link gives read-only access without an account, and is never listed. **Hidden** sigils are left out of
   lists, the graph and the registry index but can still be opened by name by whoever is otherwise allowed.
 - Sigils that existed before accounts were turned on are private (admins only) until someone shares them
   differently.
-- **Export** (dropdown): the sigil as a zip, or *For web*: `main.py` + `web_source.py`, a stub that runs the sigil from this server's
-  `/registry` URL. The sigil must be public, and running its scripts needs a sigil release that loads scripts from a url root (1.8).
+- **Export** (dropdown): the sigil as a zip (built in memory), or *For web*: `main.py` + `web_source.py`, a stub that runs the sigil from this
+  server's `/registry` URL (needs sigil 1.8). The sigil must be public. Running it executes the sigil's scripts as downloaded from the server:
+  remote code execution by design, so only run sigils from servers you trust. Your whole-account zip spools to a temp file above 8 MB.
 - **Fork** copies a sigil you can see under a new name, private and owned by you (or by a team you belong to, via the owner picker). **Settings** (per sigil) holds sharing and deletion.
 - Sigils you may only view open read only: every control that would change them is disabled.
 - Sigil clients using `/registry` can send HTTP basic auth, or `?token=<link token>` for a link-shared sigil.
 - Passwords are scrypt-hashed, sessions are random tokens in an `HttpOnly; SameSite=Strict` cookie, repeated failed logins are
   throttled. Traffic is not encrypted: put https (a reverse proxy sending `X-Forwarded-Proto`) in front when exposing it.
+- **Password reset** (no email): an admin clicks *Reset link* on another user's row (`POST /api/admin/users/{name}/reset` → 201
+  `{token, expires_at, path}`, `path` = `/#/reset?token=…`). The link works once, for 24 h, is stored hashed, and a new one replaces the
+  old. Redeeming it (`POST /api/auth/reset` `{token, password}`) sets the password and signs the account out everywhere; it does not sign
+  you in. A disabled account gets 409. The sign-in page says "Forgot your password?". A locked-out lone admin has no recourse yet
+  (a `--reset-admin` CLI flag is a possible follow-up).
+- **Delete account** (*Danger zone* panel, `DELETE /api/account` `{password}`, session cookie only): 409 while you own a team or are the last
+  admin. Sigils stay: personal ones lose their owner (admins still see them), team-owned ones keep their team. Sessions, tokens and
+  preferences go. The username is retired (also by an admin's delete), so it cannot be registered again; issues keep the name as author.
+- **Profile picture**: PNG, 16 to 512 px per side, at most 256 KiB; the browser crops it to 256 px. `PUT` / `DELETE /api/account/avatar`
+  (session cookie only), `GET /api/users/{name}/avatar` for signed-in users (`nosniff`, `private, max-age=60`). Each render requests the
+  picture, so a user without one answers 404 on every render (cached 60 s). A `has_avatar` flag in the user payload would avoid that.
 
 ## Issues (API)
 
-In the UI: an **Issues** link in the navbar (`#/issues`, all visible sigils; scope: all visible, opened by me, assigned to me) and an Issues tab on every sigil (`#/sigil/<name>?tab=issues&issue=<n>`), where "Manage labels…" edits the sigil's label catalogue. Signed-in users get a bell in the navbar with the unread count and a notifications page (`#/notifications`). Lists show an open-issues link when a sigil has open issues.
+In the UI: an **Issues** link in the navbar (`#/issues`, all visible sigils; scope: all visible, opened by me, assigned to me) and an Issues tab on every sigil (`#/sigil/<name>?tab=issues&issue=<n>`), where "Manage labels…" edits the sigil's label catalogue. Signed-in users get a bell in the navbar with the unread count (`9+` above 9) and a notifications page (`#/notifications`). Lists show an open-issues link when a sigil has open issues.
 
 Per-sigil issue tracker for devs to talk about a sigil. Needs accounts: with accounts off every route below answers 404 and
 `GET /api/auth/me` has `"issues": false` (it is `true` with accounts on). Stored in `<data>/.auth.sqlite` (tables `issues`, `issue_comments`, `issue_labels`, `issue_counters`, `notifications`);
 renaming a sigil moves its issues, labels and notifications, deleting a sigil deletes them (its issue numbers are never handed out again). Deleting a user removes their notifications and their name from issue assignees.
 
 - **Who**: anyone who can view the sigil reads its issues and labels (a sigil you cannot view answers 404 everywhere, issues never reveal it);
-  signed-in viewers open issues and comment. Title/body: issue author or sigil owner/site admin. Close/reopen, labels and assignees: issue author
+  signed-in viewers open issues and comment. Title/body: issue author or sigil owner/site admin. Close (plain or as resolved), reopen, labels and assignees: issue author
   or anyone who can edit the sigil. Delete an issue (with its comments): issue author or sigil owner/site admin. Edit/delete a comment: its author,
   the issue author or the sigil owner/site admin. Label catalogue (colour, description, rename, delete): anyone who can edit the sigil.
 - **Limits**: title 1-200 (trimmed), body 0-20000 and comment 1-10000 (markdown stored raw, never rendered by the server), at most 5 labels of 1-30 characters
@@ -86,9 +105,9 @@ renaming a sigil moves its issues, labels and notifications, deleting a sigil de
 - **Numbers** are never reused, not even after the issue is deleted.
 - **Mentions**: `@username` in an issue body or comment, outside code. Only existing accounts that can view the sigil are notified; at most 10 per text;
   `a@b.com` is not a mention; nobody is notified about their own action.
-- **Issue**: `{sigil, number, title, body, author, state: "open"|"closed", labels[], assignees[], created, updated, comments, label_colors, permissions}`.
+- **Issue**: `{sigil, number, title, body, author, state: "open"|"closed", resolution: ""|"resolved", labels[], assignees[], created, updated, comments, label_colors, permissions}`.
   Lists omit `body` and `comments` is a count. `label_colors` maps each label to `#rrggbb`: the catalogue colour, else a stable default from an
-  8-colour palette. The detail has `comments: [{id, author, body, created, updated, can_edit, can_delete}]` and `permissions: {comment, edit, state, delete}`
+  8-colour palette. The detail has `comments: [{id, kind, author, body, created, updated, can_edit, can_delete}]`; `kind` is `comment`, or a state name for a timeline event (written by a state change in the same transaction; events have no body, no edit or delete, and are not counted in `comments`) and `permissions: {comment, edit, state, delete}`
   (`state` also covers labels and assignees; `delete` is the rule `DELETE` checks).
 - **Lists** are paged in sql. `q` is a substring match on title, body and labels, title matches first, then most recently updated.
 
@@ -99,7 +118,7 @@ renaming a sigil moves its issues, labels and notifications, deleting a sigil de
 | `GET /api/sigils/{name}/issues/count` | `{open, closed}` |
 | `GET /api/sigils/{name}/assignable?q=` | array of up to 10 usernames starting with `q` (case-insensitive): users who can edit the sigil, or participants who can still view it (401 if anonymous) |
 | `GET /api/sigils/{name}/issues/{n}` | issue detail |
-| `PATCH /api/sigils/{name}/issues/{n}` `{title?, body?, labels?, assignees?, state?}` | issue detail; `assignees` replaces the list (max 5, each must be able to view the sigil, else 422); needs `permissions.state` |
+| `PATCH /api/sigils/{name}/issues/{n}` `{title?, body?, labels?, assignees?, state?}` | issue detail; `state` is open or closed; `resolution` is `"resolved"` and goes only with state `closed` (422 otherwise; omit it for a plain close; reopening clears it); `assignees` replaces the list (max 5, each must be able to view the sigil, else 422); needs `permissions.state` |
 | `DELETE /api/sigils/{name}/issues/{n}` | `{ok: true}`; also deletes its comments and notifications |
 | `POST /api/sigils/{name}/issues/{n}/comments` `{body}` | 201 + issue detail |
 | `PATCH /api/sigils/{name}/issues/{n}/comments/{id}` `{body}` | issue detail |
@@ -111,7 +130,7 @@ renaming a sigil moves its issues, labels and notifications, deleting a sigil de
 | `DELETE /api/sigils/{name}/labels/{label}` | `{ok: true}`; removes the label from every issue of the sigil |
 
 Notifications come from mentions (in an issue body when created or edited to add the mention, and in comments), new assignments,
-new comments on issues you authored, are assigned to or have commented on, and closing or reopening issues you authored or are assigned to.
+new comments on issues you authored, are assigned to or have commented on, and closing (plain or as resolved) or reopening issues you authored or are assigned to (the actor is not notified).
 Each user gets one notification per event (mention, then assigned, comment, state). Nobody is notified about their own action.
 
 | Route | Purpose |
@@ -178,6 +197,7 @@ Needs accounts. The sigil `access` payload (single sigil, list and search items)
 | `PUT /api/sigils/{name}/sharing` | team-owned: `visibility` `private` or `public` only; `visibility: 'team'` or `team_id` is 422. Ownership is never changed here |
 | `GET /api/search?team=<id>` | sigils team-owned by that team; empty unless you are a member. Combine with `scope=all` |
 | `DELETE /api/teams/{id}[?transfer_to=<username>]` | 204. While the team owns sigils: 409 `{error, sigils}`. `transfer_to` must be an existing user (404 otherwise): each team-owned sigil becomes theirs (`owner`), `owner_team` cleared, visibility kept. Only the team owner (or a site admin) may delete |
+| `PUT /api/sigils/{name}/owner` `{owner_team}` or `{owner}` (exactly one) | 200 `{owner, created_by, collection_cleared}`. Hands the sigil to a team or a user (*Move…* in the settings dialog). Manager only (403); the target team needs you as a non-viewer member, or you are a site admin (403). Unknown team or user 404; unviewable sigil 404; both or neither key, a bad id, or the same owner 422. Moving to a team makes a legacy *team* level sigil private and drops its team shares; to a user the visibility is kept. A team hand-over keeps the creator (`created_by`); a user hand-over makes that user the creator. The collection is unassigned when its owner is not the new owner (`collection_cleared`) |
 
 Team membership changes move nothing: a team-owned sigil stays with its team when a member leaves. Deleting a user nulls `owner`
 but keeps `owner_team`.
@@ -188,6 +208,15 @@ The forms are generated from `GET /api/schema`, which is built from sigil's data
 `Argument`, `ArgumentGroup`) and the signatures of argparse in the running Python. A new sigil field or argparse
 option shows up after an upgrade; properties neither knows about are kept and editable under "Other properties".
 Cosmetic hints live in `sigil_ui/introspection/overrides.py`; new widget = one file in `static/js/widgets/`.
+
+## Load testing
+
+`loadtests/locustfile.py` drives the JSON API. Start the server with accounts on, then run locust against it:
+
+    python3 main.py --port 8132 --auth admin:change-me-please --data /tmp/load_data
+    python3 -m locust -f loadtests/locustfile.py --headless -u 10 -r 5 -t 20s --host http://localhost:8132
+
+`LOAD_USER` / `LOAD_PASSWORD` override the credentials.
 
 ## Layout
 
@@ -213,6 +242,5 @@ tests/                      py -m unittest discover -s tests
 - JSON sigils (`manifest.json`) are kept as JSON; the Code tab always shows yaml.
 - Renaming a root command rewrites the `depends` and `inherit` entries of every other sigil, whoever owns them.
 - Node positions are stored per browser (localStorage), not in the sigil files.
-- Accounts: no self-registration, no password reset by email (an admin sets a new one).
-- Team-owned sigils: no endpoint to move ownership to another team or user; the only hand-over is deleting the team with `transfer_to`.
-- Sigil's script loading is filesystem-only, so the web datasource serves scripts but `sigil` itself won't fetch them.
+- Accounts: no password reset by email; an admin issues a reset link (see *Accounts and sharing*).
+- Web script source: scripts run unsandboxed and are fetched without credentials (public sigils, or `?token=` in the root URL).

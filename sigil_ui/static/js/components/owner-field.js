@@ -3,10 +3,10 @@ import { h, setChildren } from '../dom.js';
 import { session } from '../session.js';
 import { collectionField, usableCollections } from './collection-field.js';
 
-/** Teams you are a member of (site admins outside a team have no my_role there, so they cannot own sigils in it). */
+/** Teams you may own sigils in: a member role that is not viewer (site admins outside a team have no my_role there). */
 async function memberTeams() {
   if (!session.enabled || !session.user) return [];
-  try { return (await api.teams.mine()).filter((team) => team.my_role); } catch { return []; }
+  try { return (await api.teams.mine()).filter((team) => team.my_role && team.my_role !== 'viewer'); } catch { return []; }
 }
 
 /** True when an owner ({type, id}) is the given team. */

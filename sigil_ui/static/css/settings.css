@@ -1,5 +1,6 @@
 /* Account settings page: section nav, auto-saving preferences, sessions and tokens. */
 .account-side { position: sticky; top: 76px; }
+.avatar-actions { display: flex; gap: 4px; }
 .section-nav { display: grid; gap: 2px; width: 100%; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--border); }
 .section-nav a { padding: 6px 10px; border-radius: var(--radius); color: var(--text); text-decoration: none; border-left: 2px solid transparent; }
 .section-nav a:hover { background: var(--surface-2); text-decoration: underline; }
@@ -11,6 +12,8 @@
 .field-bool.pref-field > label { display: inline-flex; }
 .session-head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .session-head p, .session-head h3 { margin: 0; }
+/* Session panel: buttons keep their own width, left-aligned (the panel-body grid would stretch them) */
+.session-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
 .row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .row-meta { font-size: 12px; }
 .token-example { margin: 0; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }

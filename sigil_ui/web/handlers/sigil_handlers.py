@@ -1,9 +1,11 @@
+from collections import Counter
 from typing import Any
 
-from sigil_ui.analysis.graph import build_graph
+from sigil_ui.analysis.graph import build_graph, focus_graph
 from sigil_ui.auth.access import AccessControl
+from sigil_ui.auth.account_store import iso
 from sigil_ui.auth.models import SigilMeta
-from sigil_ui.errors import invalid
+from sigil_ui.errors import invalid, not_found
 from sigil_ui.repository import Repository
 from sigil_ui.search import page_of, search
 from sigil_ui.store.web_export import web_export
@@ -12,7 +14,7 @@ from sigil_ui.web.handlers.collection_handlers import (_collection_request, _own
 from sigil_ui.web.handlers.search_facets import MAX_FACETS, UNCOLLECTED  # noqa: F401 (re-export: tests)
 from sigil_ui.web.handlers.search_facets import _facets, _in_collection, _of_team, _parse_id
 from sigil_ui.web.http import Request, Response, json_response
-from sigil_ui.web.params import DEFAULT_PER_PAGE, page_params
+from sigil_ui.web.params import DEFAULT_PER_PAGE, json_object, page_params
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
@@ -32,10 +34,14 @@ class SigilHandlers:
         names = [s['name'] for s in summaries]
         metas = self.access.store.metas(names) if self.access.store else {}  # one read for every row below
         listed = set(self.access.listed(who, names, metas))
+        rows = [s for s in summaries if s['name'] in listed]
+        used_by = Counter(e['to'] for e in build_graph(rows)['edges'] if not e['missing'])  # dependants among visible sigils only
         return [{**s, 'access': self.access.describe(who, s['name'], metas.get(s['name']) or SigilMeta.unmanaged(s['name'])),
                  'collection': placed.get(s['name']),
-                 'collection_path': placed[s['name']]['path'] if s['name'] in placed else None}
-                for s in summaries if s['name'] in listed]
+                 'collection_path': placed[s['name']]['path'] if s['name'] in placed else None,
+                 'updated': iso(self.repository.store.stamp(s['name'])[1] / 1e9),
+                 'used_by': used_by[s['name']]}
+                for s in rows]
 
     def _scoped(self, request: Request, visible: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The visible sigils in the query's ``scope`` and ``team``."""
@@ -100,7 +106,14 @@ class SigilHandlers:
                               'collections': facets, 'collections_total': facets_total})
 
     def graph(self, request: Request) -> Response:
-        return json_response(build_graph(self._visible_summaries(request)))
+        graph = build_graph(self._visible_summaries(request))
+        focus = request.query.get('focus')
+        if not focus:
+            return json_response(graph)
+        found = focus_graph(graph, focus)
+        if found is None:  # unknown or not viewable: the same answer, so nothing leaks
+            raise not_found(f'sigil {focus!r}')
+        return json_response(found)
 
     def _register(self, request: Request, name: str, body: dict[str, Any], make) -> Response:
         """Store a new sigil ``make()`` returns, owned by the actor (or the team and collection the body asks for)."""
@@ -213,6 +226,9 @@ class SigilHandlers:
             raise invalid('sharing settings are required')
         return json_response(self.access.set_sharing(request.principal, request.params['name'], body))
 
+    def move_owner(self, request: Request) -> Response:
+        return json_response(self.access.move_owner(request.principal, request.params['name'], json_object(request)))
+
     def routes(self) -> list:
         return [
             ('GET', '/api/sigils', self.list),
@@ -229,4 +245,5 @@ class SigilHandlers:
             ('GET', '/api/sigils/{name}/export-web', self.export_web),
             ('GET', '/api/sigils/{name}/sharing', self.get_sharing),
             ('PUT', '/api/sigils/{name}/sharing', self.set_sharing),
+            ('PUT', '/api/sigils/{name}/owner', self.move_owner),
         ]

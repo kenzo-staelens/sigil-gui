@@ -7,7 +7,7 @@ in the same transaction.
 import json
 import sqlite3
 
-from sigil_ui.errors import invalid
+from sigil_ui.errors import invalid, not_found
 
 from .models import SigilMeta
 
@@ -53,6 +53,30 @@ class MetaStoreMixin:
                        (meta.name, meta.owner, meta.visibility, int(meta.hidden), meta.link_token, meta.owner_team))
             db.execute('delete from sigil_teams where sigil = ?', (meta.name,))
             db.executemany('insert into sigil_teams values (?, ?)', [(meta.name, t) for t in meta.team_ids])
+
+    def move_owner(self, name: str, owner: str | None, owner_team: int | None) -> bool:
+        """Set a sigil's owner in one transaction. A team takes it as private: legacy 'team' level becomes private and
+        its team sharing goes. A user keeps the visibility. The collection goes when its owner is not the new one.
+        Returns whether a collection was unassigned."""
+        with self._db() as db:
+            db.execute('begin immediate')  # the team check must hold the write lock, or a concurrent team delete slips in
+            if owner_team is not None:
+                if not db.execute('select 1 from teams where id = ?', (owner_team,)).fetchone():
+                    raise not_found('team')  # checked here, not by the caller: a team deleted meanwhile must not be left as owner
+                db.execute("update sigils set visibility = 'private' where name = ? and visibility = 'team'", (name,))
+                db.execute('delete from sigil_teams where sigil = ?', (name,))
+            db.execute('insert into sigils (name, owner, owner_team) values (?, ?, ?) '
+                       'on conflict (name) do update set owner = excluded.owner, owner_team = excluded.owner_team',
+                       (name, owner, owner_team))
+            row = db.execute('select c.owner_user, c.owner_team from sigil_collection s '
+                             'join collections c on c.id = s.collection_id where s.sigil = ?', (name,)).fetchone()
+            if row is None:
+                return False
+            fits = row['owner_team'] == owner_team if owner_team is not None else row['owner_user'] == owner
+            if fits:
+                return False
+            db.execute('delete from sigil_collection where sigil = ?', (name,))
+            return True
 
     def rename_meta(self, old: str, new: str) -> None:
         with self._db() as db:

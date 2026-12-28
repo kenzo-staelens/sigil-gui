@@ -1,4 +1,5 @@
 import { h, setChildren } from '../dom.js';
+import { ISSUE_STATES } from '../components/issue-labels.js';
 import { issueList } from '../components/issue-list.js';
 import { issuesApi, issuesEnabled, isGuest } from '../issues-api.js';
 import { session } from '../session.js';
@@ -30,7 +31,7 @@ export function mount(container, { query = {} } = {}) {
     } }, label)));
 
   list = issueList({
-    state: { state: query.state === 'closed' ? 'closed' : 'open', q: query.q ?? '', label: query.label ?? '', page: Number(query.page) || 1 },
+    state: { state: Object.hasOwn(ISSUE_STATES, query.state) ? query.state : 'open', q: query.q ?? '', label: query.label ?? '', page: Number(query.page) || 1 },
     showSigil: true,
     assigneeFilter: false,
     leading: guest ? null : scopeBar,

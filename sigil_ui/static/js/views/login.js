@@ -34,6 +34,7 @@ export async function mount(container) {
       h('div', { class: 'field' }, h('label', { for: 'login-pass' }, 'Password'), pass),
       h('button', { type: 'submit', class: 'btn-primary' }, registering ? 'Create account' : 'Sign in')),
     h('p', { class: 'muted' },
-      registering ? h('a', { href: '#/login' }, 'Sign in') : session.registration ? h('a', { href: '#/login/register' }, 'Create account') : 'Accounts are created by an administrator.'))));
+      registering ? h('a', { href: '#/login' }, 'Sign in') : session.registration ? h('a', { href: '#/login/register' }, 'Create account') : 'Accounts are created by an administrator.'),
+    !registering && h('p', { class: 'muted' }, 'Forgot your password? Ask an administrator for a reset link.'))));
   return {};
 }

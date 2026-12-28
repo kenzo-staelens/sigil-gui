@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import IO, Any
 
 from sigil_ui.auth.models import Principal
 from sigil_ui.auth.service import SESSION_COOKIE
@@ -32,6 +32,7 @@ class Response:
     body: bytes = b''
     content_type: str = 'application/json'
     headers: dict[str, str] = field(default_factory=dict)
+    file: IO[bytes] | None = None  # streamed instead of body, then closed by the server
 
 
 def json_response(data: Any, status: int = 200) -> Response:

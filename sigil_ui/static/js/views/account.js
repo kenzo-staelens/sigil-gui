@@ -1,21 +1,22 @@
 import { api } from '../api.js';
 import { signOut } from '../components/account.js';
 import { avatar } from '../components/avatar.js';
+import { avatarControls } from '../components/avatar-upload.js';
 import { collectionField, usableCollections } from '../components/collection-field.js';
-import { confirmDialog } from '../components/dialog.js';
+import { deleteAccountDialog } from '../components/delete-account-dialog.js';
 import { changePasswordDialog } from '../components/password-dialog.js';
 import { plural } from '../components/format.js';
 import { sessionList } from '../components/session-list.js';
 import { themeSelect } from '../components/theme.js';
 import { tokenList } from '../components/token-list.js';
 import { toastError } from '../components/toast.js';
-import { h } from '../dom.js';
+import { h, setChildren } from '../dom.js';
 import { preferences, savePreference } from '../preferences.js';
 import { navigate } from '../router.js';
 import { isAdmin, session } from '../session.js';
 import { VISIBILITY_LABEL } from '../visibility.js';
 
-const SECTIONS = [['preferences', 'Preferences'], ['security', 'Security'], ['tokens', 'Access tokens'], ['data', 'Your data'], ['session', 'Session']];
+const SECTIONS = [['preferences', 'Preferences'], ['security', 'Security'], ['tokens', 'Access tokens'], ['data', 'Your data'], ['session', 'Danger zone']];
 const SAVED_MS = 2500;
 const VISIBILITY_HELP = 'For sigils you create on your own. Sigils made in a team start private.';
 
@@ -88,9 +89,16 @@ async function preferencesPanel() {
   argField.row.classList.add('field-bool');
   argField.row.prepend(args); // checkbox first, label after, like the other boolean fields
 
+  const rich = h('input', { id: 'pref-rich-rows', type: 'checkbox', checked: preferences.rich_rows });
+  const richField = prefField({ key: 'rich_rows', label: 'Show author, usage and update time in lists',
+    control: rich, read: () => rich.checked, write: (v) => { rich.checked = v; } });
+  rich.addEventListener('change', richField.save);
+  richField.row.classList.add('field-bool');
+  richField.row.prepend(rich);
+
   const sharing = session.enabled;
   return panel('preferences', 'Preferences', h('div', { class: 'panel-body form' },
-    theme.row, sharing && visibility.row, sharing && collection.row, argField.row));
+    theme.row, sharing && visibility.row, sharing && collection.row, argField.row, richField.row));
 }
 
 function securityPanel() {
@@ -105,8 +113,9 @@ const dataPanel = () => panel('data', 'Your data', h('div', { class: 'panel-body
   h('p', { class: 'muted' }, 'Zip of the sigils you own. Shared ones are excluded.'),
   h('a', { class: 'btn', href: api.account.exportUrl, download: 'sigils.zip' }, 'Download all my sigils (.zip)')));
 
-const sessionPanel = () => panel('session', 'Session', h('div', { class: 'panel-body session-head' },
-  h('button', { type: 'button', onclick: async () => { if (await confirmDialog('', { title: 'Sign out?', confirmLabel: 'Sign out' })) signOut(); } }, 'Sign out')));
+const sessionPanel = () => panel('session', 'Danger zone',
+  h('div', { class: 'panel-body session-actions' },
+    h('button', { type: 'button', class: 'btn-danger', onclick: async () => { if (await deleteAccountDialog()) signOut(); } }, 'Delete account…')));
 
 /** The side card; returns {element, mark(id)} where mark sets aria-current on the active section link. */
 function identityCard(info) {
@@ -117,7 +126,9 @@ function identityCard(info) {
     mark(a.dataset.section);
     document.getElementById(`account-${a.dataset.section}`)?.scrollIntoView({ block: 'start' });
   }));
-  const element = h('aside', { class: 'profile-card account-side' }, avatar(session.user, 96),
+  const avatarSlot = h('div', {}, avatar(session.user, 96));
+  const element = h('aside', { class: 'profile-card account-side' }, avatarSlot,
+    avatarControls(() => setChildren(avatarSlot, avatar(session.user, 96))),
     h('h1', {}, session.user),
     h('div', {}, h('span', { class: 'chip' }, isAdmin() ? 'Site admin' : 'User')),
     info?.created_at && h('p', { class: 'muted' }, `Member since ${memberSince(info.created_at)}`),

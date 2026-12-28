@@ -1,14 +1,18 @@
 """Account settings: /api/account/*. Every route needs a signed-in session cookie (see ``session_only``)."""
 
-import io
+import tempfile
 import zipfile
 
 from sigil_ui.auth.preferences import bad_request
 from sigil_ui.auth.service import AuthService
 from sigil_ui.auth.store import AuthStore
+from sigil_ui.errors import AppError
 from sigil_ui.repository import Repository
+from sigil_ui.store.archive import export_zip_into
 from sigil_ui.web.guards import session_only
 from sigil_ui.web.http import Request, Response, json_response, signed_out_response
+
+EXPORT_SPOOL_BYTES = 8 * 1024 * 1024  # bigger exports go to a temp file, smaller ones stay in memory
 
 
 class AccountHandlers:
@@ -29,6 +33,11 @@ class AccountHandlers:
 
     def set_preferences(self, request: Request) -> Response:
         return json_response(self.auth.update_preferences(request.principal.name, request.json()))
+
+    def delete_account(self, request: Request) -> Response:
+        body = request.json() or {}
+        self.auth.delete_own_account(request.principal.name, str(body.get('password', '')))
+        return signed_out_response(request)
 
     # -- sessions ----------------------------------------------------------------------
     def sessions(self, request: Request) -> Response:
@@ -63,26 +72,31 @@ class AccountHandlers:
 
     # -- export ---------------------------------------------------------------------------
     def export(self, request: Request) -> Response:
-        """Every sigil the caller owns, one top-level folder each."""
+        """Every sigil the caller owns, one top-level folder each. The zip is built whole in a spool, then sent from it."""
         user = request.principal.name
         present = set(self.repository.store.names())
-        buffer = io.BytesIO()
-        # ponytail: built in memory; stream to a temp file if accounts own hundreds of large sigils
-        with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as out:
+        spool = tempfile.SpooledTemporaryFile(max_size=EXPORT_SPOOL_BYTES)
+        with zipfile.ZipFile(spool, 'w', zipfile.ZIP_DEFLATED) as out:
             for name in (n for n in self.store.owned_sigils(user) if n in present):
                 self._add_sigil(out, name)
-        return Response(200, buffer.getvalue(), 'application/zip',
-                        {'Content-Disposition': f'attachment; filename="{user}-sigils.zip"'})
+        spool.seek(0)
+        return Response(200, b'', 'application/zip',
+                        {'Content-Disposition': f'attachment; filename="{user}-sigils.zip"'}, file=spool)
 
     def _add_sigil(self, out: zipfile.ZipFile, name: str) -> None:
-        with zipfile.ZipFile(io.BytesIO(self.repository.export(name))) as single:
-            for info in single.infolist():
-                out.writestr(f'{name}/{info.filename}', single.read(info))
+        try:
+            files = self.repository.store.read(name)
+        except AppError as e:
+            if e.status != 404:
+                raise
+            return  # deleted after the listing: left out
+        export_zip_into(out, files, f'{name}/')
 
     def routes(self) -> list:
         return [(method, path, session_only(handler)) for method, path, handler in (
             ('GET', '/api/account', self.overview),
             ('PUT', '/api/account/preferences', self.set_preferences),
+            ('DELETE', '/api/account', self.delete_account),
             ('GET', '/api/account/sessions', self.sessions),
             ('DELETE', '/api/account/sessions', self.revoke_others),
             ('DELETE', '/api/account/sessions/{id}', self.revoke_session),

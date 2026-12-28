@@ -120,13 +120,13 @@ class AccessControl:
         """The one team to share with: one you belong to (or the one it already is shared with)."""
         if not isinstance(requested, int) or isinstance(requested, bool):
             raise invalid('"team_id" must be a team id')
-        if requested not in who.team_ids and requested not in current:
+        if not policy.writes_in(who, requested) and requested not in current:
             raise invalid('pick one of your teams')
         return frozenset({requested})
 
     def _pickable_teams(self, who: Principal, current: frozenset[int]) -> list[dict]:
         assert self.store is not None
-        names = self.store.team_names(sorted(who.team_ids | current))
+        names = self.store.team_names(sorted({t for t in who.team_ids if policy.writes_in(who, t)} | current))
         return [{'id': tid, 'name': name} for tid, name in sorted(names.items(), key=lambda item: item[1])]
 
     def usable_collection(self, who: Principal, collection_id: int) -> dict:
@@ -139,11 +139,13 @@ class AccessControl:
         return item
 
     # -- sharing --------------------------------------------------------------
+    def _owner_view(self, meta: SigilMeta) -> dict:
+        team = self._team_ref(meta.owner_team)
+        return {'type': 'team', **team} if team else {'type': 'user', 'id': meta.owner, 'name': meta.owner}
+
     def sharing(self, who: Principal, name: str) -> dict:
         meta = self.manageable(who, name)
-        team = self._team_ref(meta.owner_team)
-        owner = {'type': 'team', **team} if team else {'type': 'user', 'id': meta.owner, 'name': meta.owner}
-        return {'owner': owner, 'created_by': meta.owner,
+        return {'owner': self._owner_view(meta), 'created_by': meta.owner,
                 'visibility': meta.visibility, 'team_id': next(iter(meta.team_ids), None),
                 'teams': self._pickable_teams(who, meta.team_ids), 'hidden': meta.hidden, 'link_token': meta.link_token}
 
@@ -169,3 +171,32 @@ class AccessControl:
         self.store.save_meta(SigilMeta(name, owner, visibility, team_ids,
                                        bool(body.get('hidden', meta.hidden)), link, meta.owner_team))
         return self.sharing(who, name)
+
+    def move_owner(self, who: Principal, name: str, body: dict) -> dict:
+        """Hand a sigil to a team (``owner_team``) or to a user (``owner``). The creator (``owner``) stays on a team sigil."""
+        meta = self.manageable(who, name)
+        assert self.store is not None
+        if ('owner_team' in body) == ('owner' in body):
+            raise invalid('send exactly one of owner_team or owner')
+        if 'owner_team' in body:
+            team_id = body['owner_team']
+            if not isinstance(team_id, int) or isinstance(team_id, bool):
+                raise invalid('"owner_team" must be a team id')
+            self.store.team(team_id)  # 404 for an unknown team
+            if not (policy.writes_in(who, team_id) or (who.is_admin and team_id not in who.team_ids)):
+                raise forbidden('only a member of that team, or a site admin, can give it sigils')
+            if meta.owner_team == team_id:
+                raise invalid('the sigil already belongs to that team')
+            owner, owner_team = meta.owner, team_id
+        else:
+            username = body['owner']
+            if not isinstance(username, str):
+                raise invalid('"owner" must be a username')
+            user = self.store.user(username)
+            if user is None or user.disabled:
+                raise not_found(f'user {username!r}')
+            if meta.owner_team is None and meta.owner == username:
+                raise invalid('the sigil already belongs to that user')
+            owner, owner_team = username, None
+        cleared = self.store.move_owner(name, owner, owner_team)
+        return {'owner': self._owner_view(self.store.meta(name)), 'created_by': owner, 'collection_cleared': cleared}

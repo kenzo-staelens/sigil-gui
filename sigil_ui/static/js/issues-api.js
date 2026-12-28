@@ -11,7 +11,7 @@ export const issuesApi = {
   counts: (sigil) => request('GET', `${base(sigil)}/count`),
   get: (sigil, number) => request('GET', one(sigil, number)),
   create: (sigil, { title, body, labels }) => request('POST', base(sigil), { json: { title, body, labels } }),
-  /** Any of {title, body, labels, assignees, state}. */
+  /** Any of {title, body, labels, assignees, state}; state 'closed' with resolution 'resolved' closes as resolved. */
   update: (sigil, number, changes) => request('PATCH', one(sigil, number), { json: changes }),
   remove: (sigil, number) => request('DELETE', one(sigil, number)),
   comment: (sigil, number, body) => request('POST', `${one(sigil, number)}/comments`, { json: { body } }),

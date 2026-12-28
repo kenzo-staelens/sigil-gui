@@ -1,4 +1,6 @@
+import io
 import logging
+import shutil
 from dataclasses import replace
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +16,7 @@ from sigil_ui.store.fs_store import FsStore
 
 from .handlers.account_handlers import AccountHandlers
 from .handlers.admin_handlers import AdminHandlers
+from .handlers.avatar_handlers import AvatarHandlers
 from .handlers.auth_handlers import AuthHandlers
 from .handlers.code_handlers import CodeHandlers
 from .handlers.collection_handlers import CollectionHandlers
@@ -39,6 +42,7 @@ def build_router(repository: Repository, auth: AuthService, access: AccessContro
         CodeHandlers(),
         AuthHandlers(auth, access),
         AccountHandlers(auth, repository),
+        AvatarHandlers(auth),
         AdminHandlers(auth, access),
         TeamHandlers(auth, access),
         SigilHandlers(repository, access),
@@ -105,14 +109,25 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._send(response)
 
     def _send(self, response: Response) -> None:
-        self.send_response(response.status)
-        self.send_header('Content-Type', response.content_type)
-        self.send_header('Content-Length', str(len(response.body)))
-        for key, value in response.headers.items():
-            self.send_header(key, value)
-        self.end_headers()
-        if self.command != 'HEAD':
-            self.wfile.write(response.body)
+        spool = response.file
+        try:
+            length = len(response.body) if spool is None else spool.seek(0, io.SEEK_END)
+            if spool is not None:
+                spool.seek(0)
+            self.send_response(response.status)
+            self.send_header('Content-Type', response.content_type)
+            self.send_header('Content-Length', str(length))
+            for key, value in response.headers.items():
+                self.send_header(key, value)
+            self.end_headers()
+            if self.command != 'HEAD':
+                if spool is None:
+                    self.wfile.write(response.body)
+                else:
+                    shutil.copyfileobj(spool, self.wfile)
+        finally:
+            if spool is not None:
+                spool.close()
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _handle
 

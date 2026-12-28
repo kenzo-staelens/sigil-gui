@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { confirmDialog, formDialog } from '../components/dialog.js';
 import { icon } from '../components/icons.js';
+import { resetLinkDialog } from '../components/reset-link-dialog.js';
 import { toast, toastError } from '../components/toast.js';
 import { h, setChildren } from '../dom.js';
 import { navigate } from '../router.js';
@@ -34,6 +35,9 @@ function userRow(user, reload) {
       fields: [{ key: 'password', label: 'Password', secret: true, validate: (v) => (v.length >= 8 ? '' : 'At least 8 characters') }] });
     if (answer) attempt(() => api.admin.updateUser(user.name, { password: answer.password }), 'Password set (they are signed out)');
   };
+  const resetLink = async () => {
+    try { await resetLinkDialog(user.name, await api.admin.issueReset(user.name)); } catch (e) { toastError(e); }
+  };
   const remove = async () => {
     if (await confirmDialog(`Delete the account "${user.name}"? Their sigils stay, owned by nobody (admins only). Teams they own must be transferred first.`, { confirmLabel: 'Delete', danger: true })) {
       if (await attempt(() => api.admin.deleteUser(user.name), 'Account deleted')) reload();
@@ -41,6 +45,7 @@ function userRow(user, reload) {
   };
   return h('tr', {}, h('td', { class: 'mono' }, user.name, self && h('span', { class: 'chip' }, 'you')), h('td', {}, role),
     h('td', {}, disabled), h('td', {}, h('div', { class: 'row-actions' }, h('button', { type: 'button', onclick: resetPassword }, 'Set password'),
+      !self && h('button', { type: 'button', onclick: resetLink }, 'Reset link'),
       !self && h('button', { type: 'button', class: 'btn-danger', onclick: remove }, 'Delete'))));
 }
 

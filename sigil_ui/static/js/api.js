@@ -42,7 +42,8 @@ export const api = {
   /** One page of sigils: {scope, q, collection, page, per_page} -> {items, total, pages, collections}. */
   search: (params) => request('GET', `/api/search${qs(params)}`),
   users: (q) => request('GET', `/api/users?q=${encodeURIComponent(q)}`),
-  graph: () => request('GET', '/api/graph'),
+  /** focus: a sigil name to limit the graph to it and its neighbours; omitted = the whole graph. */
+  graph: (focus) => request('GET', `/api/graph${qs({ focus })}`),
   getSigil: (name) => request('GET', sigil(name)),
   /** owner_team: a team id to own the sigil as that team (you must be a member); omitted = you. */
   createSigil: (name, collectionId, ownerTeam) => request('POST', '/api/sigils', { json: { name, collection_id: collectionId ?? null, owner_team: ownerTeam ?? null } }),
@@ -56,8 +57,14 @@ export const api = {
   register: (username, password) => request('POST', '/api/auth/register', { json: { username, password } }),
   logout: () => request('POST', '/api/auth/logout', { json: {} }),
   changePassword: (current, next) => request('PUT', '/api/auth/password', { json: { current, new: next } }),
+  resetPassword: (token, password) => request('POST', '/api/auth/reset', { json: { token, password } }),
   account: {
     get: () => request('GET', '/api/account'),
+    /** Needs the current password; ends the account and its sessions. */
+    delete: (password) => request('DELETE', '/api/account', { json: { password } }),
+    /** blob keeps its own type as Content-Type (fetch sets it for a Blob body). */
+    setAvatar: (blob) => request('PUT', '/api/account/avatar', { raw: blob }),
+    removeAvatar: () => request('DELETE', '/api/account/avatar'),
     setPreferences: (changes) => request('PUT', '/api/account/preferences', { json: changes }),
     sessions: () => request('GET', '/api/account/sessions'),
     revokeSession: (id) => request('DELETE', `/api/account/sessions/${encodeURIComponent(id)}`),
@@ -95,11 +102,17 @@ export const api = {
     remove: (id, cascade = false) => request('DELETE', `/api/collections/${id}${cascade ? '?cascade=1' : ''}`),
   },
   setSharing: (name, settings) => request('PUT', `${sigil(name)}/sharing`, { json: settings }),
+  sigils: {
+    /** owner: {owner_team?: team id | null, owner?: ...}; only the keys given are sent. */
+    setOwner: (name, owner) => request('PUT', `${sigil(name)}/owner`, { json: owner }),
+  },
   admin: {
     users: () => request('GET', '/api/admin/users'),
     createUser: (user) => request('POST', '/api/admin/users', { json: user }),
     updateUser: (name, changes) => request('PUT', `/api/admin/users/${encodeURIComponent(name)}`, { json: changes }),
     deleteUser: (name) => request('DELETE', `/api/admin/users/${encodeURIComponent(name)}`),
+    /** Issues a one-time reset token for the user (answer carries it). */
+    issueReset: (name) => request('POST', `/api/admin/users/${encodeURIComponent(name)}/reset`),
   },
   codeRender: (view) => request('POST', '/api/code/render', { json: view }),
   codeParse: (text) => request('POST', '/api/code/parse', { json: { text } }),

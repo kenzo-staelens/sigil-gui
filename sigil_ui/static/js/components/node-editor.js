@@ -131,7 +131,7 @@ export class NodeEditor {
     this.world = h('div', { class: 'ne-world' }, this.edgeLayer);
     this.viewport = h('div', { class: 'ne-viewport', tabindex: 0, role: 'application',
       'aria-label': 'Node editor. Tab between nodes, arrow keys move the selected node, Delete removes the selection.' }, this.world);
-    this.root = h('div', { class: 'ne' }, this.viewport, this.#controls(), h('div', { class: 'ne-hint', title: HINT }, HINT));
+    this.root = h('div', { class: 'ne' }, this.viewport, this.#controls(), h('div', { class: 'ne-hint' }, HINT));
     container.append(this.root);
     const v = this.viewport;
     v.addEventListener('pointerdown', (e) => this.#onPointerDown(e));

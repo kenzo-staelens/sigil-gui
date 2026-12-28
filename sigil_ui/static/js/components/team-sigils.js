@@ -15,7 +15,7 @@ export const TEAM_SIGILS_PER_PAGE = PER_PAGE;
 
 /**
  * The Sigils panel of a team: the team's sigils, server-paged (api.search with team=<id>), rows as on the sigil list.
- * Any member may create a sigil in the team, so "New sigil" shows only for members.
+ * Any member may create a sigil in the team, so "New sigil" shows only for members (viewers are read-only).
  */
 export function sigilsPanel(team) {
   const state = { page: 1 };
@@ -23,7 +23,7 @@ export function sigilsPanel(team) {
   const list = h('ul', { class: 'repo-list' }, h('li', { class: 'repo-row muted' }, 'Loading…'));
   const pagerSlot = h('div');
   const count = h('p', { class: 'muted result-count', 'aria-live': 'polite', hidden: true });
-  const canCreate = session.can_create && Boolean(team.my_role);
+  const canCreate = session.can_create && Boolean(team.my_role) && team.my_role !== 'viewer';
   const newSigil = () => createSigilFlow('', null, team.id);
 
   async function load() {

@@ -1,7 +1,6 @@
 """Account settings: preferences, sessions, access tokens, export. Run with:  py -m unittest discover -s tests"""
 
 import base64
-import io
 import sys
 import tempfile
 import time
@@ -58,7 +57,8 @@ class AccountTest(unittest.TestCase):
     # -- preferences ------------------------------------------------------------
     def test_preferences_defaults_partial_update_and_validation(self):
         self.assertEqual(self.auth.update_preferences('alice', {}),
-                         {'theme': '', 'default_visibility': 'private', 'default_collection_id': '', 'show_arguments': False})
+                         {'theme': '', 'default_visibility': 'private', 'default_collection_id': '', 'show_arguments': False,
+                          'rich_rows': True})
         self.auth.update_preferences('alice', {'theme': 'paper'})
         cid = self.store.add_collection('My group', None, 'alice', None)
         saved = self.auth.update_preferences('alice', {'default_collection_id': cid})
@@ -194,7 +194,9 @@ class AccountTest(unittest.TestCase):
         self.store.save_meta(self.store.meta('mine'))
         response = self.handlers.export(self.request(alice))
         self.assertEqual(response.headers['Content-Disposition'], 'attachment; filename="alice-sigils.zip"')
-        names = zipfile.ZipFile(io.BytesIO(response.body)).namelist()
+        self.assertEqual(response.body, b'')
+        self.addCleanup(response.file.close)
+        names = zipfile.ZipFile(response.file).namelist()
         self.assertTrue(names and all(n.startswith('mine/') for n in names))
 
 

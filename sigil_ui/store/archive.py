@@ -13,11 +13,16 @@ MAX_TOTAL_BYTES = 20 * 1024 * 1024
 SKIPPED_PARTS = {'__pycache__', '.git', '.venv', '.deps'}
 
 
+def export_zip_into(archive: zipfile.ZipFile, files: Files, prefix: str = '') -> None:
+    """Writes ``files`` into ``archive`` under ``prefix`` (include the trailing '/' in it, if wanted)."""
+    for path, text in files.items():
+        archive.writestr(f'{prefix}{path}', text)
+
+
 def export_zip(files: Files) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
-        for path, text in files.items():
-            archive.writestr(path, text)
+        export_zip_into(archive, files)
     return buffer.getvalue()
 
 

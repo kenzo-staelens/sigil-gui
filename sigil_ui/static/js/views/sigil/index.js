@@ -139,6 +139,8 @@ class SigilEditor {
     const result = await settingsDialog(this.draft.name, this.collection);
     if (result === 'deleted') return navigate('#/');
     if (!result) return;
+    // ponytail: a trailing '?' or '&' makes the hash differ, so the router remounts this sigil (owner and access changed) and the query (tab, issue) stays.
+    if (result.moved) return navigate(`${location.hash}${location.hash.includes('?') ? '&' : '?'}`);
     this.collection = result.collection;
     const next = this.#titleCrumbs();
     this.titleEl.replaceWith(next);
@@ -270,7 +272,7 @@ class SigilEditor {
 
 export async function mount(container, { name, query = {} }) {
   const [schema, sigil, listing, graph] = await Promise.all([getSchema(), api.getSigil(name), api.listSigils(),
-    api.graph().catch(() => null)]).catch((e) => {
+    api.graph(name).catch(() => null)]).catch((e) => {
     container.append(h('div', { class: 'page' }, h('div', { class: 'banner banner-error' }, e.message), h('a', { href: '#/' }, '← Back to the repository')));
     return [];
   });

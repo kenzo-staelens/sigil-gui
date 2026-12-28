@@ -21,6 +21,7 @@ MAX_LABELS, MAX_LABEL = 5, 30
 MAX_ASSIGNEES, MAX_ASSIGNABLE, MAX_MENTIONS = 5, 10, 10
 EXCERPT = 120  # characters of the triggering text kept in a notification
 STATES = ('open', 'closed')
+RESOLUTIONS = ('resolved',)  # a closed issue may carry one; no resolution = plain closed
 COLOUR = re.compile(r'^#[0-9a-fA-F]{6}$')
 MAX_DESCRIPTION = 100
 

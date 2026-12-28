@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { h } from '../dom.js';
 import { collectionField, usableCollections } from './collection-field.js';
 import { cancelButton, confirmDialog, dialogShell, open } from './dialog.js';
+import { moveOwnerDialog } from './move-owner-dialog.js';
 import { session } from '../session.js';
 import { toast, toastError } from './toast.js';
 
@@ -57,9 +58,18 @@ export async function settingsDialog(name, collection = null) {
   }
   refresh();
 
+  let saved = collection; // what the server has, once a step succeeded (a later refused step keeps the dialog open)
+  // A move closes this dialog as 'moved': the caller reloads the sigil, since its owner (and maybe its access) changed.
+  const moveOwner = async () => {
+    const answer = await moveOwnerDialog(name, settings.owner);
+    if (!answer) return;
+    if (answer.collection_cleared) saved = null;
+    dialog.close('moved');
+  };
   const sharingFields = sharing && [
       h('h3', {}, 'Sharing'),
-      h('p', { class: 'muted' }, ownerLine(settings)),
+      h('p', { class: 'muted' }, ownerLine(settings), ' ',
+        h('button', { type: 'button', class: 'btn-quiet', onclick: moveOwner }, 'Move…')),
       h('div', { class: 'field' }, h('label', { for: 'share-vis' }, 'Who can open it'), visibility),
       !teamOwned && teamRow,
       h('div', { class: 'field field-bool' }, hidden, h('label', { for: 'share-hidden' }, 'Hide from lists'),
@@ -70,7 +80,6 @@ export async function settingsDialog(name, collection = null) {
   // Delete is a plain button: as a submit button placed before Save it would take Enter from any field
   const deleteButton = h('button', { type: 'button', class: 'btn-danger', onclick: () => dialog.close('delete') }, 'Delete this sigil…');
   const save = h('button', { value: 'ok', class: 'btn-primary' }, 'Save');
-  let saved = collection; // what the server has, once a step succeeded (a later refused step keeps the dialog open)
 
   const { dialog } = dialogShell({
     title: `Settings: ${name}`,
@@ -107,6 +116,7 @@ export async function settingsDialog(name, collection = null) {
   queueMicrotask(() => dialog.focus()); // after showModal() ran, which focuses the first field itself
   const result = await open(dialog);
   if (result === 'delete') return deleteSigil(name);
+  if (result === 'moved') return { collection: saved, moved: true };
   if (result !== 'ok') return saved === collection ? false : { collection: saved }; // cancelled after a collection was already saved
   return { collection: saved };
 }

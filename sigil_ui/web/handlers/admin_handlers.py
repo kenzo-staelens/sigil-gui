@@ -48,10 +48,15 @@ class AdminHandlers:
         store.delete_user(check_username(name))
         return Response(204)
 
+    def issue_reset(self, request: Request) -> Response:
+        self._admin_only(request)
+        return json_response(self.auth.issue_reset(request.principal.name, request.params['name']), 201)
+
     def routes(self) -> list:
         return [
             ('GET', '/api/admin/users', self.users),
             ('POST', '/api/admin/users', self.create_user),
             ('PUT', '/api/admin/users/{name}', self.update_user),
             ('DELETE', '/api/admin/users/{name}', self.delete_user),
+            ('POST', '/api/admin/users/{name}/reset', self.issue_reset),
         ]

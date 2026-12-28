@@ -12,6 +12,7 @@ route('/search', () => import('./views/search.js'));
 route('/explore', async () => ({ mount: () => { location.replace('#/search'); return {}; } })); // old Explore links
 route('/login', () => import('./views/login.js'));
 route('/login/register', () => import('./views/login.js'));
+route('/reset', () => import('./views/reset.js'));
 route('/account', () => import('./views/account.js'));
 route('/account/:tab', () => import('./views/account.js')); // old tab links still land on the profile
 route('/teams', () => import('./views/teams.js'));

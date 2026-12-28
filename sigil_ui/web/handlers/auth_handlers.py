@@ -53,6 +53,12 @@ class AuthHandlers:
                                      keep_session=request.principal.session)
         return json_response({'ok': True})
 
+    def reset_password(self, request: Request) -> Response:
+        require_store(self.auth)  # sign-in off: 422
+        body = request.json() or {}
+        user = self.auth.redeem_reset(str(body.get('token', '')), str(body.get('password', '')))
+        return json_response({'ok': True, 'user': user})
+
     def follow_link(self, request: Request) -> Response:
         """``/share/<token>``: remember the link in a cookie, then open the sigil it belongs to."""
         token = request.params['token']
@@ -71,5 +77,6 @@ class AuthHandlers:
             ('POST', '/api/auth/register', self.register),
             ('POST', '/api/auth/logout', self.logout),
             ('PUT', '/api/auth/password', self.change_password),
+            ('POST', '/api/auth/reset', self.reset_password),
             ('GET', '/share/{token}', self.follow_link),
         ]

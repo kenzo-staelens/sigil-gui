@@ -26,5 +26,20 @@ export function labelPill(name, colors = {}, onPick = null) {
 /** Label pills for a list of names. */
 export const labelChips = (labels, { colors, onPick } = {}) => labels.map((name) => labelPill(name, colors, onPick));
 
-export const stateChip = (state) =>
-  h('span', { class: 'chip' }, state === 'open' ? 'Open' : 'Closed');
+/** The two issue states (filter tabs): label, icon, the timeline phrase for a change to that state, the composer's button verb. */
+export const ISSUE_STATES = {
+  open: { label: 'Open', icon: 'issue-open', verb: 'reopened this', action: 'Reopen' },
+  closed: { label: 'Closed', icon: 'issue-closed', verb: 'closed this', action: 'Close' },
+};
+
+/** A closed issue with resolution 'resolved' is a variant of closed with its own look (the check icon, green). */
+const RESOLVED = { label: 'Resolved', icon: 'check', verb: 'closed this as resolved' };
+
+/** The look of an issue: `key` is its CSS suffix (issue-state-<key>). */
+export const issueView = (state, resolution = '') => (state === 'closed' && resolution === 'resolved'
+  ? { key: 'resolved', ...RESOLVED } : { key: state, ...ISSUE_STATES[state] });
+
+export const stateChip = (state, resolution) => {
+  const view = issueView(state, resolution);
+  return h('span', { class: `chip issue-state-${view.key}` }, view.label);
+};

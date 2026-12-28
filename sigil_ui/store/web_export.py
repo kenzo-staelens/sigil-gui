@@ -11,13 +11,13 @@ from sigil_ui.errors import invalid
 ENTRYPOINT = """#!/usr/bin/env python3
 # PYTHON_ARGCOMPLETE_OK
 # Runs the sigil straight from the repository server; nothing but this file and web_source.py is needed.
-# The sigil must be public (the data source sends no credentials). Needs a sigil version that can load scripts
-# from a url root (1.8+).
+# The sigil must be public (no credentials are sent). Its scripts are downloaded and executed: only run
+# sigils from servers you trust. Needs a sigil version that can load scripts from a url root (1.8+).
 from sigil import run_from_config
-from web_source import WebSource
+from web_source import WebSource, WebScriptSource
 
 if __name__ == '__main__':
-    run_from_config({url!r}, WebSource)
+    run_from_config({url!r}, WebSource, script_source=WebScriptSource)
 """
 
 

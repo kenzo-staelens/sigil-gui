@@ -8,7 +8,7 @@ from sigil_ui.web.params import is_id
 from .models import VISIBILITIES
 
 THEMES = ('dark', 'light', 'paper', 'midnight', 'cobalt', 'crimson')  # = [data-theme] in static/css/themes.css
-DEFAULTS = {'theme': '', 'default_visibility': 'private', 'default_collection_id': '', 'show_arguments': False}
+DEFAULTS = {'theme': '', 'default_visibility': 'private', 'default_collection_id': '', 'show_arguments': False, 'rich_rows': True}
 
 
 def _theme(value) -> str:
@@ -31,14 +31,16 @@ def _collection_id(value) -> int | str:
     return value
 
 
-def _flag(value) -> bool:
-    if not isinstance(value, bool):
-        raise bad_request('show_arguments must be true or false')
-    return value
+def _flag(key: str) -> Callable[[object], bool]:
+    def check(value) -> bool:
+        if not isinstance(value, bool):
+            raise bad_request(f'{key} must be true or false')
+        return value
+    return check
 
 
 VALIDATORS = {'theme': _theme, 'default_visibility': _visibility, 'default_collection_id': _collection_id,
-              'show_arguments': _flag}
+              'show_arguments': _flag('show_arguments'), 'rich_rows': _flag('rich_rows')}
 
 
 def merged(stored: dict, update: object, usable: Callable[[int], bool] | None = None) -> dict:

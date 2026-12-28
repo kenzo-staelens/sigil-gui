@@ -12,8 +12,8 @@ from sigil_ui.auth.mentions import parse_mentions
 from sigil_ui.auth.models import Principal, SigilMeta
 from sigil_ui.errors import forbidden, invalid, not_found
 from sigil_ui.web.handlers.issue_validation import (
-    EXCERPT, MAX_ASSIGNABLE, MAX_BODY, MAX_COMMENT, MAX_TITLE, STATES, SigilScoped, _assignees, _labels, _mentioned,
-    _text, _update_targets)
+    EXCERPT, MAX_ASSIGNABLE, MAX_BODY, MAX_COMMENT, MAX_TITLE, RESOLUTIONS, STATES, SigilScoped, _assignees, _labels,
+    _mentioned, _text, _update_targets)
 from sigil_ui.web.handlers.label_handlers import LabelHandlers  # noqa: F401 (re-export: server.py, tests)
 from sigil_ui.web.http import Request, Response, json_response
 from sigil_ui.web.params import DEFAULT_PER_PAGE, json_object, page_params
@@ -48,7 +48,7 @@ class IssueHandlers(SigilScoped):
     def _present(self, who: Principal, meta: SigilMeta, issue: dict) -> dict:
         comments = []
         for c in issue['comments']:
-            touch = self._can_touch_comment(who, meta, issue, c)
+            touch = c['kind'] == 'comment' and self._can_touch_comment(who, meta, issue, c)
             comments.append({**c, 'can_edit': touch, 'can_delete': touch})
         colours = self.store.label_colors([issue['sigil']])
         return {**issue, 'comments': comments, 'label_colors': colour_map(colours, issue['sigil'], issue['labels']),
@@ -157,15 +157,18 @@ class IssueHandlers(SigilScoped):
             changes['labels'] = _labels(body['labels'])
         if 'assignees' in body:
             changes['assignees'] = _assignees(body['assignees'], meta, people)
+        if 'resolution' in body and (body.get('state') != 'closed' or body['resolution'] not in RESOLUTIONS):
+            raise invalid('resolution must be "resolved", and only goes with state "closed"')
         if 'state' in body:
             if body['state'] not in STATES:
                 raise invalid('state must be open or closed')
             changes['state'] = body['state']
+            changes['resolution'] = body.get('resolution', '') if body['state'] == 'closed' else ''
         if not changes:
             raise invalid('nothing to change: send title, body, labels, assignees or state')
         if {'labels', 'state', 'assignees'} & changes.keys() and not permissions['state']:
             raise forbidden('only the issue author or someone who can edit the sigil can change state, labels and assignees')
-        self.store.update_issue(name, issue['number'], changes)
+        self.store.update_issue(name, issue['number'], changes, who.name)
         updated = self.store.issue(name, issue['number'])
         self._notify(name, meta, issue['number'], who.name, people, _update_targets(issue, updated, changes, meta, people))
         return json_response(self._present(who, meta, updated))
@@ -189,7 +192,7 @@ class IssueHandlers(SigilScoped):
         text = _text(json_object(request).get('body'), 'body', MAX_COMMENT, required=True)
         people = self.access.people()
         self.store.add_comment(name, issue['number'], who.name, text)
-        participants = [issue['author'], *issue['assignees'], *(c['author'] for c in issue['comments'])]
+        participants = [issue['author'], *issue['assignees'], *(c['author'] for c in issue['comments'] if c['kind'] == 'comment')]
         self._notify(name, meta, issue['number'], who.name, people, [
             *((u, 'mention', text[:EXCERPT]) for u in _mentioned(text, meta, people)),
             *((u, 'comment', text[:EXCERPT]) for u in participants)])
@@ -202,7 +205,7 @@ class IssueHandlers(SigilScoped):
             comment = self.store.comment(name, issue['number'], int(request.params['cid']))
         except ValueError:
             comment = None
-        if comment is None:
+        if comment is None or comment['kind'] != 'comment':  # timeline events are not comments
             raise not_found('comment')
         self.access.require_signed_in(request.principal)
         if not self._can_touch_comment(request.principal, meta, issue, comment):

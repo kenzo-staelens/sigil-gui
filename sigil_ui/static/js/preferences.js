@@ -3,7 +3,7 @@ import { applyTheme } from './components/theme.js';
 import { session } from './session.js';
 
 /** The signed-in account's server-side preferences; defaults until loadPreferences() has run (or when signed out). */
-export const preferences = { theme: '', default_visibility: 'private', default_collection_id: null, show_arguments: false };
+export const preferences = { theme: '', default_visibility: 'private', default_collection_id: null, show_arguments: false, rich_rows: true };
 
 /** Call once after loadSession(). Applies the account's theme (even "system", so a stale local choice cannot win). Never throws: preferences are optional. */
 export async function loadPreferences() {

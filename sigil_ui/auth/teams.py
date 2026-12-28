@@ -10,8 +10,8 @@ from .models import Principal
 from .store import AuthStore
 
 _logger = logging.getLogger(__name__)
-ASSIGNABLE_ROLES = ('admin', 'member')  # the owner role only moves via transfer
-ROLE_ORDER = {'owner': 0, 'admin': 1, 'member': 2}
+ASSIGNABLE_ROLES = ('admin', 'member', 'viewer')  # the owner role only moves via transfer
+ROLE_ORDER = {'owner': 0, 'admin': 1, 'member': 2, 'viewer': 3}
 DETAIL_MEMBERS = 25
 MAX_PER_PAGE = 100
 
@@ -95,7 +95,7 @@ class TeamService:
         self.store.rename_team(team_id, name.strip())
 
     def add_member(self, who: Principal, team_id: int, user: str, role: str = 'member') -> None:
-        self._managed(who, team_id, owner_only=role != 'member')
+        self._managed(who, team_id, owner_only=role not in ('member', 'viewer'))  # admins add members and viewers; only the owner adds admins
         if role not in ASSIGNABLE_ROLES:
             raise invalid(f'role must be one of {", ".join(ASSIGNABLE_ROLES)}')
         if self.store.team_roles(team_id).get(user) == 'owner':  # _managed above already proved the team exists

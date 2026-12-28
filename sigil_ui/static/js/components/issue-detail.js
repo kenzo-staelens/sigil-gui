@@ -4,7 +4,7 @@ import { avatar } from './avatar.js';
 import { confirmDialog, formDialog } from './dialog.js';
 import { icon } from './icons.js';
 import { markdownEditor } from './issue-form.js';
-import { labelChips, labelPill, stateChip } from './issue-labels.js';
+import { ISSUE_STATES, issueView, labelChips, labelPill, stateChip } from './issue-labels.js';
 import { when } from './issue-list.js';
 import { dropdown } from './menu.js';
 import { renderMarkdown } from './markdown.js';
@@ -28,6 +28,13 @@ function editForm(editor, { onSave, onCancel }) {
   queueMicrotask(() => editor.input.focus());
   return form;
 }
+
+/** A timeline event (a state change): muted line, no box, not editable. */
+const timelineEvent = ({ author, kind, resolution, created }) => {
+  const view = issueView(kind, resolution);
+  return h('div', { class: 'issue-event muted' }, icon(view.icon, { size: 14 }),
+    h('strong', {}, author), ` ${view.verb} `, when(created));
+};
 
 const commentBox = ({ author, verb, created, edited, actions, body, extra = '' }) =>
   h('article', { class: `issue-comment ${extra}` },
@@ -70,38 +77,46 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   const editor = markdownEditor({ id: 'issue-new-comment', maxLength: LIMITS.comment, rows: 4, label: 'Write a comment', sigil });
   const text = editor.input;
   const composerError = h('div', { class: 'error', role: 'alert' });
-  const stateBtn = h('button', { type: 'button' });
+  // the state buttons: an open issue shows Close issue and Close as resolved, a closed one Reopen issue; never both kinds
+  const closeBtn = h('button', { type: 'button', onclick: () => submitComment({ state: 'closed' }) });
+  const resolvedBtn = h('button', { type: 'button', class: 'issue-resolve', onclick: () => submitComment({ state: 'closed', resolution: 'resolved' }) });
+  const reopenBtn = h('button', { type: 'button', onclick: () => submitComment({ state: 'open' }) });
   const commentBtn = h('button', { type: 'submit', class: 'btn-primary' }, 'Comment');
   const composer = h('form', { class: 'issue-composer panel panel-body', onsubmit: async (event) => {
     event.preventDefault();
     if (!text.value.trim()) { composerError.textContent = 'Write a comment first.'; return; }
-    await submitComment(false);
+    await submitComment(null);
   } }, h('h3', {}, 'Add a comment'), editor.element, composerError,
-  h('div', { class: 'dialog-actions' }, stateBtn, commentBtn));
+  h('div', { class: 'dialog-actions' }, closeBtn, resolvedBtn, reopenBtn, commentBtn));
   const signIn = h('p', { class: 'muted' }, h('a', { href: '#/login' }, 'Sign in'), ' to comment.');
 
-  async function submitComment(toggle) {
+  /** Posts the comment (if any), then applies `change` (a PATCH body such as {state}; null: comment only). */
+  async function submitComment(change) {
     composerError.textContent = '';
-    commentBtn.disabled = stateBtn.disabled = true;
+    setComposerBusy(true);
     try {
       if (text.value.trim()) { data = await issuesApi.comment(sigil, number, text.value); text.value = ''; editor.reset(); }
-      if (toggle) data = await issuesApi.update(sigil, number, { state: data.state === 'open' ? 'closed' : 'open' });
+      if (change) data = await issuesApi.update(sigil, number, change);
       apply(data);
     } catch (e) {
       composerError.textContent = describeError(e);
       render(); // a comment may already have gone through
     } finally {
-      commentBtn.disabled = stateBtn.disabled = false;
+      setComposerBusy(false);
     }
   }
-  stateBtn.addEventListener('click', () => submitComment(true));
+  const setComposerBusy = (on) => { for (const b of [reopenBtn, closeBtn, resolvedBtn, commentBtn]) b.disabled = on; };
   text.addEventListener('input', syncComposer);
 
   function syncComposer() {
     const p = data.permissions;
-    const verb = data.state === 'open' ? 'Close' : 'Reopen';
-    stateBtn.hidden = !p.state;
-    stateBtn.textContent = text.value.trim() ? `${verb} with comment` : `${verb} issue`;
+    const suffix = text.value.trim() ? ' with comment' : ' issue';
+    const closed = data.state === 'closed';
+    closeBtn.hidden = resolvedBtn.hidden = !p.state || closed;
+    reopenBtn.hidden = !p.state || !closed;
+    closeBtn.textContent = `${ISSUE_STATES.closed.action}${suffix}`;
+    setChildren(resolvedBtn, icon('check', { size: 14 }), `Resolve${suffix}`);
+    reopenBtn.textContent = `${ISSUE_STATES.open.action}${suffix}`;
     composer.hidden = !p.comment;
     signIn.hidden = p.comment || !isGuest(session);
   }
@@ -257,6 +272,7 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   }
 
   function commentView(c) {
+    if (c.kind !== 'comment') return timelineEvent(c);
     if (editing?.kind === 'comment' && editing.id === c.id) {
       const ed = markdownEditor({ id: `issue-c-${c.id}`, value: c.body, maxLength: LIMITS.comment, rows: 5, label: 'Edit comment', sigil });
       return h('div', { class: 'issue-comment' }, editForm(ed,
@@ -277,7 +293,7 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   function render() {
     if (!alive) return;
     setChildren(head, titleBlock(),
-      h('div', { class: 'issue-meta' }, stateChip(data.state),
+      h('div', { class: 'issue-meta' }, stateChip(data.state, data.resolution),
         h('span', { class: 'muted' }, `${data.author} opened this issue `, when(data.created))));
     setChildren(dangerSlot, data.permissions.delete && small('Delete issue', removeIssue, 'btn-danger'));
     setChildren(side, assigneesSection(), labelsSection(), dangerSlot);

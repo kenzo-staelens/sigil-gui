@@ -9,11 +9,13 @@ from pathlib import Path
 from sigil_ui.errors import conflict, invalid, not_found
 
 from .account_store import AccountStoreMixin, digest as _digest
+from .avatar_store import AVATAR_SCHEMA, AvatarStoreMixin
 from .collection_store import COLLECTION_SCHEMA, CollectionStoreMixin
 from .issue_store import ISSUE_SCHEMA, IssueStoreMixin, _unassign
 from .meta_store import MetaStoreMixin
 from .models import ROLES, User
 from .notification_store import NOTIFICATION_SCHEMA, NotificationStoreMixin
+from .reset_store import RESET_SCHEMA, ResetStoreMixin
 from .team_store import TeamOwnsSigils, TeamStoreMixin  # noqa: F401 (TeamOwnsSigils is imported from this module)
 
 SCHEMA = """
@@ -29,6 +31,7 @@ create table if not exists sigil_teams (sigil text not null, team_id integer not
 create table if not exists tokens (id text primary key, user text not null, name text not null, prefix text not null,
   hash text not null unique, created real not null, last_used real, expires real);
 create table if not exists preferences (user text primary key, data text not null);
+create table if not exists retired_names (name text primary key, at real not null);
 """
 
 NEW_COLUMNS = (  # (table, column, type): added to databases that predate account settings
@@ -37,6 +40,9 @@ NEW_COLUMNS = (  # (table, column, type): added to databases that predate accoun
     ('sessions', 'last_seen', 'real'),
     ('sessions', 'user_agent', "text not null default ''"),
     ('issues', 'assignees', "text not null default '[]'"),
+    ('issue_comments', 'kind', "text not null default 'comment'"),
+    ('issues', 'resolution', "text not null default ''"),
+    ('issue_comments', 'resolution', "text not null default ''"),
     ('sigils', 'owner_team', 'integer'),
 )
 
@@ -44,12 +50,12 @@ NEW_COLUMNS = (  # (table, column, type): added to databases that predate accoun
 MAX_USER_AGENT = 120
 
 
-class AuthStore(AccountStoreMixin, CollectionStoreMixin, IssueStoreMixin, NotificationStoreMixin,
-                TeamStoreMixin, MetaStoreMixin):
+class AuthStore(AccountStoreMixin, AvatarStoreMixin, CollectionStoreMixin, IssueStoreMixin, NotificationStoreMixin,
+                ResetStoreMixin, TeamStoreMixin, MetaStoreMixin):
     def __init__(self, path: Path):
         self.path = path
         with self._db() as db:
-            db.executescript(SCHEMA + COLLECTION_SCHEMA + ISSUE_SCHEMA + NOTIFICATION_SCHEMA)
+            db.executescript(SCHEMA + AVATAR_SCHEMA + COLLECTION_SCHEMA + ISSUE_SCHEMA + NOTIFICATION_SCHEMA + RESET_SCHEMA)
             self._migrate(db)
 
     @staticmethod
@@ -58,6 +64,8 @@ class AuthStore(AccountStoreMixin, CollectionStoreMixin, IssueStoreMixin, Notifi
         for table, column, kind in NEW_COLUMNS:
             if column not in {r['name'] for r in db.execute(f'pragma table_info({table})')}:
                 db.execute(f'alter table {table} add column {column} {kind}')  # noqa: S608
+        db.execute("update issues set state = 'closed', resolution = 'resolved' where state = 'resolved'")  # unreleased state
+        db.execute("update issue_comments set kind = 'closed', resolution = 'resolved' where kind = 'resolved'")
         if 'role' not in {r['name'] for r in db.execute('pragma table_info(members)')}:
             db.execute("alter table members add column role text not null default 'member'")
             db.execute('update members set role = \'owner\' where rowid in '
@@ -113,12 +121,15 @@ class AuthStore(AccountStoreMixin, CollectionStoreMixin, IssueStoreMixin, Notifi
         with self._db() as db:
             if db.execute('select 1 from users where name = ?', (name,)).fetchone():
                 raise conflict(f'user {name!r} already exists')
+            if db.execute('select 1 from retired_names where name = ?', (name,)).fetchone():
+                raise conflict('that username was used by a deleted account')
             db.execute('insert into users (name, password, role, created) values (?, ?, ?, ?)',
                        (name, password_hash, role, time.time()))
 
     def update_user(self, name: str, *, password_hash: str | None = None, role: str | None = None,
                     disabled: bool | None = None, keep_session: str | None = None) -> None:
         """A new password or a disabled account ends the user's sessions, except ``keep_session`` (a session ref).
+        A new password also deletes the account's access tokens.
 
         Role, password and disabled change in one transaction.
         """
@@ -134,12 +145,23 @@ class AuthStore(AccountStoreMixin, CollectionStoreMixin, IssueStoreMixin, Notifi
                 db.execute(f'update users set {sets} where name = ?', (*changes.values(), name))  # noqa: S608
             if password_hash is not None or disabled:
                 self._revoke_sessions(db, name, keep_session)
+            if password_hash is not None:
+                self.clear_reset(db, name)
+                db.execute('delete from tokens where user = ?', (name,))  # as in redeem_reset: a new password ends the tokens too
 
-    def delete_user(self, name: str) -> None:
+    def delete_user(self, name: str, *, keep_an_admin: bool = False) -> None:
+        """Deletes the account in one transaction. ``keep_an_admin``: refuse (409) if it is the last enabled administrator.
+
+        The check runs after the delete, so concurrent deletions of two admins serialize on the write lock and one of them fails.
+        """
         with self._db() as db:
             if db.execute("select 1 from members where user = ? and role = 'owner'", (name,)).fetchone():
                 raise conflict(f'{name!r} owns a team: transfer or delete the team first')
+            was_admin = db.execute("select 1 from users where name = ? and role = 'admin' and disabled = 0", (name,)).fetchone()
             db.execute('delete from users where name = ?', (name,))
+            if keep_an_admin and was_admin and not db.execute(
+                    "select 1 from users where role = 'admin' and disabled = 0").fetchone():
+                raise conflict('you are the last administrator: make another account an administrator first')  # rolls back
             db.execute('delete from sessions where user = ?', (name,))
             db.execute('delete from tokens where user = ?', (name,))
             db.execute('delete from preferences where user = ?', (name,))
@@ -148,6 +170,9 @@ class AuthStore(AccountStoreMixin, CollectionStoreMixin, IssueStoreMixin, Notifi
             _unassign(db, name)
             self._drop_owned_collections(db, 'owner_user', name)
             db.execute('update sigils set owner = null where owner = ?', (name,))
+            db.execute('insert or replace into retired_names (name, at) values (?, ?)', (name, time.time()))
+            self.clear_reset(db, name)
+            db.execute('delete from avatars where user = ?', (name,))
 
     # -- sessions ----------------------------------------------------------
     def create_session(self, user: str, ttl_seconds: int, user_agent: str = '') -> str:

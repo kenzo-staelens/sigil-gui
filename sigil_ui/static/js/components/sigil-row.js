@@ -1,11 +1,12 @@
 import { api } from '../api.js';
 import { h } from '../dom.js';
 import { issueHref } from '../issues-api.js';
+import { preferences } from '../preferences.js';
 import { session } from '../session.js';
 import { visibilityChip } from '../visibility.js';
 import { forkSigil } from './fork.js';
 import { icon } from './icons.js';
-import { plural } from './format.js';
+import { plural, when } from './format.js';
 import { settingsDialog } from './settings-dialog.js';
 
 export const PER_PAGE = 20;
@@ -57,6 +58,7 @@ function rowMenu(sigil, reload) {
 export function row(sigil, { reload, pickCollection }) {
   const { access } = sigil;
   const actions = rowMenu(sigil, reload);
+  const rich = preferences.rich_rows; // account preference; off = the compact row
   if (sigil.broken) {
     return h('li', { class: 'repo-row repo-broken' },
       h('div', { class: 'repo-main' }, h('div', { class: 'repo-title' }, h('strong', {}, sigil.name), h('span', { class: 'chip chip-warn' }, 'Unreadable')),
@@ -76,6 +78,9 @@ export function row(sigil, { reload, pickCollection }) {
           icon('issue-open', { size: 14 }), ` ${sigil.open_issues} open`),
         session.enabled && access?.owner && h('span', {}, access.owner_team && access.visibility === 'public'
           ? `${access.owner_team.name} · by ${access.owner}` : `by ${access.owner}`), // a private team sigil already shows its team in the chip
-        dependencies(sigil))),
+        dependencies(sigil),
+        rich && sigil.author && h('span', {}, `Author ${sigil.author}`),
+        rich && sigil.used_by > 0 && h('span', {}, `Used by ${sigil.used_by}`),
+        rich && h('span', {}, 'Updated ', when(sigil.updated)))),
     actions);
 }

@@ -16,6 +16,11 @@ export const attempt = async (action, message) => {
   try { await action(); if (message) toast(message, 'success'); return true; } catch (e) { toastError(e); return false; }
 };
 
+const ROLE_LABELS = { member: 'Member', viewer: 'Viewer', admin: 'Admin' };
+/** Roles the viewer may grant: only the owner grants Admin. */
+const grantable = (team) => (team.is_owner ? ['member', 'viewer', 'admin'] : ['member', 'viewer']);
+const roleOptions = (team, selected) => grantable(team).map((r) => h('option', { value: r, selected: r === selected }, ROLE_LABELS[r]));
+
 function memberRow(team, member, reload) {
   const isOwner = member.role === 'owner';
   const self = member.name === session.user;
@@ -23,8 +28,8 @@ function memberRow(team, member, reload) {
     ? h('span', { class: 'chip' }, member.role)
     : h('select', { 'aria-label': `Role of ${member.name}`,
       onchange: () => attempt(() => api.teams.setRole(team.id, member.name, role.value), 'Role updated').then(reload) },
-    ['member', 'admin'].map((r) => h('option', { value: r, selected: r === member.role }, r)));
-  const removable = !isOwner && (self || team.is_owner || (team.can_manage && member.role === 'member'));
+    roleOptions(team, member.role));
+  const removable = !isOwner && (self || team.is_owner || (team.can_manage && ['member', 'viewer'].includes(member.role)));
   const remove = async () => {
     const message = self ? `Leave the team "${team.name}"?` : `Remove ${member.name} from "${team.name}"?`;
     if (await confirmDialog(message, { confirmLabel: self ? 'Leave' : 'Remove', danger: true }) &&
@@ -50,8 +55,7 @@ function memberRow(team, member, reload) {
 function addMemberForm(team, loaded, reload) {
   const picker = suggestInput({ id: 'add-member', label: 'Find a user', placeholder: 'Find user…', minChars: 1,
     lookup: async (text) => (await api.users(text)).filter((n) => !loaded.has(n)) });
-  const role = h('select', { 'aria-label': 'Role', hidden: !team.is_owner },
-    h('option', { value: 'member' }, 'Member'), h('option', { value: 'admin' }, 'Team admin'));
+  const role = h('select', { 'aria-label': 'Role' }, roleOptions(team, 'member'));
   return h('form', { class: 'add-member', onsubmit: async (e) => {
     e.preventDefault();
     const name = picker.input.value.trim();

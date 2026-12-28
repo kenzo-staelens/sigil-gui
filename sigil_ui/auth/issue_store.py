@@ -14,13 +14,17 @@ from dataclasses import dataclass
 
 from .account_store import iso
 
+# issues.resolution: 'resolved' on a closed issue, else ''. issue_comments.kind: 'comment', or a timeline event (the state
+# the issue moved to: open or closed); issue_comments.resolution is set on events only ('resolved' when closed as resolved).
 ISSUE_SCHEMA = """
 create table if not exists issues (sigil text not null, number integer not null, title text not null,
   body text not null default '', author text not null, state text not null default 'open',
+  resolution text not null default '',
   labels text not null default '[]', assignees text not null default '[]',
   created real not null, updated real not null, primary key (sigil, number));
 create table if not exists issue_comments (id integer primary key autoincrement, sigil text not null,
-  number integer not null, author text not null, body text not null, created real not null, updated real not null);
+  number integer not null, author text not null, body text not null, created real not null, updated real not null,
+  kind text not null default 'comment', resolution text not null default '');
 create index if not exists issue_comments_by_issue on issue_comments (sigil, number);
 create table if not exists issue_counters (sigil text primary key, last integer not null);
 create table if not exists issue_labels (sigil text not null, name text not null collate nocase, color text,
@@ -29,8 +33,9 @@ create table if not exists issue_labels (sigil text not null, name text not null
 
 LABEL_PALETTE = ('#d73a4a', '#0075ca', '#0e8a16', '#e4e669', '#a2eeef', '#7057ff', '#d876e3', '#fbca04')
 
-_COLUMNS = 'i.sigil, i.number, i.title, i.author, i.state, i.labels, i.assignees, i.created, i.updated'
-_COMMENT_COUNT = '(select count(*) from issue_comments c where c.sigil = i.sigil and c.number = i.number)'
+_COLUMNS = 'i.sigil, i.number, i.title, i.author, i.state, i.resolution, i.labels, i.assignees, i.created, i.updated'
+_COMMENT_COUNT = ("(select count(*) from issue_comments c where c.sigil = i.sigil and c.number = i.number "
+                  "and c.kind = 'comment')")
 _LIST_SQL = f'select i.*, {_COMMENT_COUNT} as comment_count from issues i order by i.updated desc, i.number desc'
 
 
@@ -60,20 +65,21 @@ def colour_map(stored: dict[tuple[str, str], str], sigil: str, labels: list[str]
 
 def _issue(row: sqlite3.Row) -> dict:
     return {'sigil': row['sigil'], 'number': row['number'], 'title': row['title'], 'body': row['body'],
-            'author': row['author'], 'state': row['state'], 'labels': json.loads(row['labels']),
+            'author': row['author'], 'state': row['state'], 'resolution': row['resolution'], 'labels': json.loads(row['labels']),
             'assignees': json.loads(row['assignees']), 'created': iso(row['created']), 'updated': iso(row['updated'])}
 
 
 def _row(row: sqlite3.Row) -> dict:
     """A list item: the issue without its body; ``comments`` is a count."""
     return {'sigil': row['sigil'], 'number': row['number'], 'title': row['title'], 'author': row['author'],
-            'state': row['state'], 'labels': json.loads(row['labels']), 'assignees': json.loads(row['assignees']),
-            'created': iso(row['created']), 'updated': iso(row['updated']), 'comments': row['comment_count']}
+            'state': row['state'], 'resolution': row['resolution'], 'labels': json.loads(row['labels']),
+            'assignees': json.loads(row['assignees']), 'created': iso(row['created']), 'updated': iso(row['updated']),
+            'comments': row['comment_count']}
 
 
 def _comment(row: sqlite3.Row) -> dict:
-    return {'id': row['id'], 'author': row['author'], 'body': row['body'],
-            'created': iso(row['created']), 'updated': iso(row['updated'])}
+    return {'id': row['id'], 'kind': row['kind'], 'resolution': row['resolution'], 'author': row['author'],
+            'body': row['body'], 'created': iso(row['created']), 'updated': iso(row['updated'])}
 
 
 def _like(text: str) -> str:
@@ -158,7 +164,7 @@ class IssueStoreMixin:
         state_sql, state_params = ('and i.state = ?', [query.state]) if query.state else ('', [])
         with self._db() as db:
             counts = _counts(db, where, tuple(params))
-            total = counts[query.state] if query.state else counts['open'] + counts['closed']
+            total = counts[query.state] if query.state else sum(counts.values())
             pages = max(1, -(-total // query.per_page))
             page = min(max(query.page, 1), pages)
             rows = db.execute(
@@ -172,7 +178,7 @@ class IssueStoreMixin:
             return _counts(db, 'i.sigil = ?', (sigil,))
 
     def issue(self, sigil: str, number: int) -> dict | None:
-        """One issue with its ``comments`` list (oldest first), or None."""
+        """One issue with its ``comments`` list (oldest first, timeline events included: ``kind`` tells them apart), or None."""
         with self._db() as db:
             row = db.execute('select * from issues where sigil = ? and number = ?', (sigil, number)).fetchone()
             if row is None:
@@ -193,7 +199,7 @@ class IssueStoreMixin:
         """Everyone who authored, commented on or is assigned to an issue of ``sigil``."""
         with self._db() as db:
             rows = db.execute('select author as name from issues where sigil = ? '
-                              'union select author from issue_comments where sigil = ? '
+                              "union select author from issue_comments where sigil = ? and kind = 'comment' "
                               'union select j.value from issues i, json_each(i.assignees) j where i.sigil = ?',
                               (sigil, sigil, sigil)).fetchall()
         return {r['name'] for r in rows}
@@ -210,13 +216,25 @@ class IssueStoreMixin:
                        (sigil, number, title, body, author, json.dumps(labels), json.dumps(assignees), now, now))
         return number
 
-    def update_issue(self, sigil: str, number: int, changes: dict) -> None:
-        """``changes`` keys: title, body, state, labels and assignees (both lists)."""
+    def update_issue(self, sigil: str, number: int, changes: dict, actor: str) -> None:
+        """``changes`` keys: title, body, labels and assignees (lists), and state with resolution (both or neither).
+
+        A real change of state or resolution also writes a timeline event (kind = the new state, resolution) by ``actor``,
+        in the same transaction.
+        """
         stored = {k: json.dumps(v) if k in ('labels', 'assignees') else v for k, v in changes.items()}
         sets = ', '.join(f'{column} = ?' for column in stored)
+        now = time.time()
         with self._db() as db:
+            if 'state' in changes:
+                resolution = changes.get('resolution', '')
+                before = db.execute('select state, resolution from issues where sigil = ? and number = ?',
+                                    (sigil, number)).fetchone()
+                if before and (before['state'], before['resolution']) != (changes['state'], resolution):
+                    db.execute("insert into issue_comments (sigil, number, author, body, kind, resolution, created, updated) "
+                               "values (?, ?, ?, '', ?, ?, ?, ?)", (sigil, number, actor, changes['state'], resolution, now, now))
             db.execute(f'update issues set {sets}, updated = ? where sigil = ? and number = ?',  # noqa: S608 (constant keys)
-                       (*stored.values(), time.time(), sigil, number))
+                       (*stored.values(), now, sigil, number))
 
     def delete_issue(self, sigil: str, number: int) -> None:
         with self._db() as db:

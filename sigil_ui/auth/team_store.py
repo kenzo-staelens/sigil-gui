@@ -103,6 +103,7 @@ class TeamStoreMixin:
     def delete_team(self, team_id: int, transfer_to: str | None = None) -> None:
         """Team-owned sigils block the delete (``TeamOwnsSigils``) unless ``transfer_to`` (an existing user) takes them."""
         with self._db() as db:
+            db.execute('begin immediate')  # the reads below must see the writes of a concurrent owner move
             owned = db.execute('select count(*) from sigils where owner_team = ?', (team_id,)).fetchone()[0]
             if transfer_to is not None:
                 if not db.execute('select 1 from users where name = ?', (transfer_to,)).fetchone():

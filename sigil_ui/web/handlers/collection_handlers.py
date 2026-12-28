@@ -93,8 +93,8 @@ def _owner_team(access: AccessControl, who: Principal, requested: int | None, co
     """
     if access.store is None:
         return None
-    if requested is not None and requested not in who.team_ids:
-        raise forbidden('you are not in that team')
+    if requested is not None and not policy.writes_in(who, requested):
+        raise forbidden('you are not in that team' if requested not in who.team_ids else 'you can only read in that team')
     if collection_id is None:
         return requested
     owner = access.usable_collection(who, collection_id)['owner']

@@ -11,7 +11,7 @@ const paint = (unread) => {
   link.setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
   const badge = link.querySelector('.notif-badge');
   badge.hidden = !unread;
-  badge.textContent = unread > 99 ? '99+' : String(unread);
+  badge.textContent = unread > 9 ? '9+' : String(unread);
 };
 
 /** Re-reads the unread count (also called by the notifications page after it marks items read). */

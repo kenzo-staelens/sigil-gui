@@ -232,7 +232,8 @@ class CollectionStoreMixin:
     def migrate_collections_json(self, path: Path) -> None:
         """Import the old sigil -> group-name file once, as personal root collections. Renamed afterwards, never deleted.
 
-        Owner = the sigil's owner, else the first admin. A sigil with no owner at all keeps the file in place for a retry.
+        Owner = the sigil's owner, else (no ownership record at all) the first admin. A sigil with a record but no owner
+        was a deleted account's and is skipped. A legacy sigil with no admin to take it keeps the file in place for a retry.
         """
         if not path.is_file():
             return
@@ -253,13 +254,14 @@ class CollectionStoreMixin:
                 if sigil in assigned or sigil not in on_disk or not name:
                     continue
                 meta = metas.get(sigil)
-                has_owner = meta is not None and meta.owner is not None
-                owner = meta.owner if has_owner else (admin['name'] if admin else None)
+                if meta is not None and meta.owner is None:  # a deleted account's sigil (delete_user nulls it): not legacy
+                    continue
+                owner = meta.owner if meta is not None else (admin['name'] if admin else None)
                 if owner is None:
                     _logger.warning('sigil %s has no owner and there is no admin: not migrated', sigil)
                     unowned = True
                     continue
-                if not has_owner:
+                if meta is None:  # no ownership record at all: a legacy sigil
                     _logger.warning('sigil %s has no owner: migrated to admin %s', sigil, owner)
                 root = db.execute('select id from collections where owner_user = ? and parent_id is null '
                                   'and lower(name) = lower(?)', (owner, name)).fetchone()

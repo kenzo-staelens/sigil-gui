@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 ROLES = ('user', 'admin')
 VISIBILITIES = ('private', 'team', 'public')  # private < team < public (anyone, no sign-in)
-TEAM_ROLES = ('owner', 'admin', 'member')  # exactly one owner per team
+TEAM_ROLES = ('owner', 'admin', 'member', 'viewer')  # exactly one owner per team; viewer reads the team's sigils, never writes
 
 
 @dataclass(frozen=True)

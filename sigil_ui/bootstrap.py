@@ -17,7 +17,7 @@ _logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPS_DIR = ROOT / '.deps'
-REQUIREMENTS = ['sigil-cli>=1.7.1', 'pyyaml>=6']
+REQUIREMENTS = ['sigil-cli>=1.8.0', 'pyyaml>=6']
 IMPORT_NAMES = ['sigil', 'yaml']
 
 

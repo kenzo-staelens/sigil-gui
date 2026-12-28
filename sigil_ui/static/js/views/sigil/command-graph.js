@@ -1,3 +1,4 @@
+import { plural } from '../../components/format.js';
 import { colorFor, paletteColor } from '../../components/node-color.js';
 
 export const DEP_PREFIX = 'dep:';
@@ -58,7 +59,7 @@ function commandNode(draft, key, groups, showArgs) {
   const lines = [];
   if (def.name !== key) lines.push(`key: ${key}`);
   if (def.script) lines.push(`script: ${def.script}`);
-  lines.push(`${argCount} argument${argCount === 1 ? '' : 's'}`);
+  lines.push(plural(argCount, 'argument'));
   return {
     id: key, title: def.name ?? key, kind: key === 'root' ? 'root' : 'command', badges, lines,
     color: groups.get(draft.parentOf(key)),

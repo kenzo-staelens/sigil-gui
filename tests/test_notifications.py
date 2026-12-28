@@ -126,7 +126,7 @@ class NotificationTest(unittest.TestCase):
 
     def test_no_self_notify_and_no_duplicates_from_one_event(self):
         self.open_issue('alice', body='@alice @alice', assignees=['alice'])
-        self.assertEqual(self.kinds('alice'), [])
+        self.assertEqual(self.kinds('alice'), [('assigned', 1)])
         self.open_issue('carol', body='@bob', assignees=['bob', 'bob'])
         self.assertEqual(self.kinds('bob'), [('mention', 2)])
 

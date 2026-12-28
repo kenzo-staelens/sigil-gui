@@ -52,26 +52,34 @@ class AccessControl:
     def people(self) -> dict[str, Principal]:
         """Every active account as a Principal with its team ids: the directory for mentions and assignees."""
         assert self.store is not None
-        roles: dict[str, dict[int, str]] = {}
+        roles: dict[str, dict[int, str]] = {}  # ponytail: one teams() load; no keyed store call returns every membership
         for team in self.store.teams():
             for member in team['members']:
                 roles.setdefault(member['name'], {})[team['id']] = member['role']
         return {u.name: Principal(u.name, u.role, frozenset(roles.get(u.name, {})), team_roles=roles.get(u.name, {}))
                 for u in self.store.users() if not u.disabled}
 
+    def owner_roles(self, owner: dict) -> dict[str, str]:
+        """Member name -> team role for a team owner (``{'type': 'team', 'id': ...}``); empty for a user owner."""
+        return self.store.team_roles(owner['id']) if owner['type'] == 'team' else {}
+
     # -- listing --------------------------------------------------------------
-    def listed(self, who: Principal, names: list[str]) -> list[str]:
-        everything = self.store.all_meta() if self.store else {}
-        return [n for n in names if policy.is_listed(who, everything.get(n) or SigilMeta.unmanaged(n))]
+    def listed(self, who: Principal, names: list[str], metas: dict[str, SigilMeta] | None = None) -> list[str]:
+        """``metas``: records already fetched (``store.metas(names)`` or ``store.all_meta()``), so nothing is read twice."""
+        if metas is None:
+            metas = self.store.metas(names) if self.store else {}
+        return [n for n in names if policy.is_listed(who, metas.get(n) or SigilMeta.unmanaged(n))]
 
     def _team_ref(self, team_id: int | None) -> dict | None:
-        # ponytail: one teams() load per team-owned sigil in a list; batch it if team-owned sigils get numerous
         if team_id is None:
             return None
-        return {'id': team_id, 'name': self.store.team(team_id)['name']}
+        name = self.store.team_names([team_id]).get(team_id)
+        if name is None:
+            raise not_found('team')
+        return {'id': team_id, 'name': name}
 
-    def describe(self, who: Principal, name: str) -> dict:
-        meta = self.meta(name)
+    def describe(self, who: Principal, name: str, meta: SigilMeta | None = None) -> dict:
+        meta = meta or self.meta(name)
         return {
             'owner': meta.owner, 'created_by': meta.owner, 'owner_team': self._team_ref(meta.owner_team),
             'visibility': meta.visibility, 'hidden': meta.hidden,
@@ -118,8 +126,17 @@ class AccessControl:
 
     def _pickable_teams(self, who: Principal, current: frozenset[int]) -> list[dict]:
         assert self.store is not None
-        return [{'id': t['id'], 'name': t['name']} for t in self.store.teams()
-                if t['id'] in who.team_ids or t['id'] in current]
+        names = self.store.team_names(sorted(who.team_ids | current))
+        return [{'id': tid, 'name': name} for tid, name in sorted(names.items(), key=lambda item: item[1])]
+
+    def usable_collection(self, who: Principal, collection_id: int) -> dict:
+        """The collection, if ``who`` may put sigils in it (404 when not viewable, 403 when not usable)."""
+        item = next((c for c in self.collection_tree(who) if c['id'] == collection_id), None)
+        if item is None:
+            raise not_found('collection')
+        if not policy.can_use_collection(who, item['owner'], self.owner_roles(item['owner'])):
+            raise forbidden('you cannot put sigils in that collection')
+        return item
 
     # -- sharing --------------------------------------------------------------
     def sharing(self, who: Principal, name: str) -> dict:

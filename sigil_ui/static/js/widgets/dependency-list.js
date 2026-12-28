@@ -20,8 +20,9 @@ export function dependencyList(spec, value, emit, ctx, id) {
   };
   const showStatus = (el, name) => {
     const known = inRepository(name);
-    el.replaceChildren(icon(known ? 'check' : 'alert', { size: 14 }), known ? ' in repository' : ' not in repository');
-    el.style.color = known ? 'var(--ok)' : 'var(--warn)';
+    setChildren(el, icon(known ? 'check' : 'alert', { size: 14 }), known ? ' in repository' : ' not in repository');
+    el.classList.toggle('dep-ok', known);
+    el.classList.toggle('dep-missing', !known);
   };
   const row = (entry, i) => {
     const status = h('span', { class: 'status' });

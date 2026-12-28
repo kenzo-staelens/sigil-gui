@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sigil_ui.auth.access import AccessControl  # noqa: E402
-from sigil_ui.auth.models import Principal  # noqa: E402
+from sigil_ui.auth.models import Principal, SigilMeta  # noqa: E402
 from sigil_ui.auth.service import AuthService  # noqa: E402
 from sigil_ui.auth.store import AuthStore  # noqa: E402
 from sigil_ui.auth.teams import TeamService  # noqa: E402
@@ -111,6 +111,19 @@ class SharingTest(unittest.TestCase):
         self.teams.transfer(self.alice, self.team, 'bob')
         roles = {m['name']: m['role'] for m in self.store.team(self.team)['members']}
         self.assertEqual(roles, {'alice': 'admin', 'bob': 'owner'})
+
+    def test_deleting_a_user_unassigns_them_from_issues(self):
+        number = self.store.add_issue('tool', 'alice', 'bug', '', [], ['bob', 'carol'])
+        self.store.delete_user('bob')
+        self.assertEqual(self.store.issue('tool', number)['assignees'], ['carol'])
+
+    def test_keyed_lookups(self):
+        self.store.save_meta(SigilMeta('tool', 'alice'))
+        self.assertEqual(set(self.store.metas(['tool', 'nope'])), {'tool'})
+        self.assertEqual(self.store.team_names([self.team, 999]), {self.team: 'ops'})
+        self.assertEqual(self.store.team_roles(self.team), {'alice': 'owner', 'bob': 'member'})
+        self.assertEqual(self.store.user('bob').name, 'bob')
+        self.assertIsNone(self.store.user('nobody'))
 
     def test_registration_can_be_closed(self):
         self.auth.register('dave', 'correct horse')

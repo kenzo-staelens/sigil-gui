@@ -376,6 +376,10 @@ class SearchTest(World):
         status, body = self.send(self.sig.search, self.who('olga'), query={'cq': 'zzz', 'collection': str(self.ops_tools)})
         self.assertEqual([c['name'] for c in body['collections']], ['Ops', 'Tools'])
 
+    def test_total_counts_the_selected_chain_when_cq_excludes_it(self):
+        status, body = self.send(self.sig.search, self.who('olga'), query={'cq': 'zzz', 'collection': str(self.ops_tools)})
+        self.assertEqual((len(body['collections']), body['collections_total']), (2, 2))
+
     def test_facet_cap_is_roots_first_and_keeps_the_selection(self):
         tops = [self.store.add_collection(f'r{i:02}', None, 'alice', None) for i in range(35)]
         under = self.store.add_collection('Under r34', tops[-1], 'alice', None)

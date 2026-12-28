@@ -1,15 +1,14 @@
-"""Account settings: /api/account/*. Every route needs a signed-in session cookie (see ``_guard``)."""
+"""Account settings: /api/account/*. Every route needs a signed-in session cookie (see ``session_only``)."""
 
 import io
 import zipfile
 
 from sigil_ui.auth.preferences import bad_request
-from sigil_ui.auth.service import SESSION_COOKIE, AuthService
+from sigil_ui.auth.service import AuthService
 from sigil_ui.auth.store import AuthStore
-from sigil_ui.errors import unauthorized
 from sigil_ui.repository import Repository
-from sigil_ui.web.http import Request, Response, cookie_header, json_response
-from sigil_ui.web.router import Handler
+from sigil_ui.web.guards import session_only
+from sigil_ui.web.http import Request, Response, json_response, signed_out_response
 
 
 class AccountHandlers:
@@ -19,23 +18,14 @@ class AccountHandlers:
 
     @property
     def store(self) -> AuthStore:
-        assert self.auth.store is not None  # _guard guarantees a session, which only exists with accounts on
+        assert self.auth.store is not None  # session_only guarantees a session, which only exists with accounts on
         return self.auth.store
-
-    def _run_guarded(self, handler: Handler, request: Request) -> Response:
-        """The one rule for this area: a session cookie. Basic auth and access tokens are not enough to manage an account."""
-        if request.principal.session is None:
-            raise unauthorized()
-        return handler(request)
-
-    def _guard(self, handler: Handler) -> Handler:
-        return lambda request: self._run_guarded(handler, request)
 
     # -- overview and preferences ------------------------------------------------
     def overview(self, request: Request) -> Response:
         who = request.principal
         return json_response({'name': who.name, 'role': who.role, **self.store.summary(who.name),
-                              'preferences': self.auth.update_preferences(who.name, {})})
+                              'preferences': self.auth.preferences(who.name)})
 
     def set_preferences(self, request: Request) -> Response:
         return json_response(self.auth.update_preferences(request.principal.name, request.json()))
@@ -45,16 +35,11 @@ class AccountHandlers:
         who = request.principal
         return json_response(self.store.sessions(who.name, who.session))
 
-    def _signed_out(self, request: Request) -> Response:
-        response = json_response({'ok': True})
-        response.headers['Set-Cookie'] = cookie_header(SESSION_COOKIE, '', max_age=0, secure=request.secure)
-        return response
-
     def revoke_session(self, request: Request) -> Response:
         who = request.principal
         ref = request.params['id']
         self.store.revoke_session(who.name, ref)
-        return self._signed_out(request) if ref == who.session else json_response({'ok': True})
+        return signed_out_response(request) if ref == who.session else json_response({'ok': True})
 
     def revoke_others(self, request: Request) -> Response:
         if request.query.get('others') != '1':
@@ -95,7 +80,7 @@ class AccountHandlers:
                 out.writestr(f'{name}/{info.filename}', single.read(info))
 
     def routes(self) -> list:
-        return [(method, path, self._guard(handler)) for method, path, handler in (
+        return [(method, path, session_only(handler)) for method, path, handler in (
             ('GET', '/api/account', self.overview),
             ('PUT', '/api/account/preferences', self.set_preferences),
             ('GET', '/api/account/sessions', self.sessions),

@@ -7,7 +7,7 @@ py main.py [--host 127.0.0.1] [--port 8000] [--data ./data] [--accounts | --auth
 ```
 
 No install step: on first run, missing dependencies (`sigil-cli`, `pyyaml`) are vendored into `./.deps`
-(nothing touches your site-packages). Needs Python 3.10+ and pip once, plus network that first time.
+(nothing touches your site-packages). Needs Python 3.11+ and pip once, plus network that first time.
 
 ## What it does
 
@@ -15,6 +15,7 @@ No install step: on first run, missing dependencies (`sigil-cli`, `pyyaml`) are 
   (one folder per sigil, named after its root command, which is how `depends`/`inherit` refer to it).
 - **Sigil editor**: command tree as a node graph (drag ports to nest commands or inherit another sigil), inspector
   forms, nested argument/group/mutex editor, manifest, script files, validation.
+- **Keys**: `/` focuses the search box; `g` then `s`, `t` or `i` goes to Sigils, Teams or Issues; `?` lists every shortcut.
 - **Search and history**: Ctrl+K finds commands, arguments and files; Ctrl+Z / Ctrl+Shift+Z undo and redo edits; "Show arguments"
   adds argument nodes to the command graph; the Code tab edits manifest and commands as yaml.
 - **Files**: any file inside a sigil's folders is editable (scripts, data, ...). Python gets a live syntax check; a script can be
@@ -53,7 +54,7 @@ that admin if there are no accounts yet; `--accounts` turns it on for an existin
     Deleting a user keeps their team-owned sigils and clears only the creator name.
 - **Repository list**: searched and paged on the server (tabs *Yours / Shared with you / Explore*, collection tree in the sidebar,
   typo-tolerant search that runs on Enter or the Search button, not per keystroke; the navbar search opens `#/search` for sigils and teams), so it copes with thousands of sigils; *Fork* can put the copy into a collection. Adding a team member searches accounts as you type
-  (`GET /api/users?q=`). Your account settings (`#/account`, click your name): preferences (theme, default sharing level and default collection), password, active sessions, read-only access tokens for sigil clients, a zip of all your sigils.
+  (`GET /api/users?q=`). Your account settings (`#/account`, click your name): preferences (theme, default sharing level and default collection), password, active sessions, read-only access tokens for sigil clients, a zip of all your sigils. `GET /api/account` only reads: its preferences are the saved ones with defaults filled in, and `PUT /api/account/preferences` is the only write.
 
 - **Link sharing**: a secret link gives read-only access without an account, and is never listed. **Hidden** sigils are left out of
   lists, the graph and the registry index but can still be opened by name by whoever is otherwise allowed.
@@ -73,7 +74,7 @@ In the UI: an **Issues** link in the navbar (`#/issues`, all visible sigils; sco
 
 Per-sigil issue tracker for devs to talk about a sigil. Needs accounts: with accounts off every route below answers 404 and
 `GET /api/auth/me` has `"issues": false` (it is `true` with accounts on). Stored in `<data>/.auth.sqlite` (tables `issues`, `issue_comments`, `issue_labels`, `issue_counters`, `notifications`);
-renaming a sigil moves its issues, labels and notifications, deleting a sigil deletes them (its issue numbers are never handed out again).
+renaming a sigil moves its issues, labels and notifications, deleting a sigil deletes them (its issue numbers are never handed out again). Deleting a user removes their notifications and their name from issue assignees.
 
 - **Who**: anyone who can view the sigil reads its issues and labels (a sigil you cannot view answers 404 everywhere, issues never reveal it);
   signed-in viewers open issues and comment. Title/body: issue author or sigil owner/site admin. Close/reopen, labels and assignees: issue author
@@ -87,8 +88,8 @@ renaming a sigil moves its issues, labels and notifications, deleting a sigil de
   `a@b.com` is not a mention; nobody is notified about their own action.
 - **Issue**: `{sigil, number, title, body, author, state: "open"|"closed", labels[], assignees[], created, updated, comments, label_colors, permissions}`.
   Lists omit `body` and `comments` is a count. `label_colors` maps each label to `#rrggbb`: the catalogue colour, else a stable default from an
-  8-colour palette. The detail has `comments: [{id, author, body, created, updated, can_edit, can_delete}]` and `permissions: {comment, edit, state}`
-  (`state` also covers labels and assignees).
+  8-colour palette. The detail has `comments: [{id, author, body, created, updated, can_edit, can_delete}]` and `permissions: {comment, edit, state, delete}`
+  (`state` also covers labels and assignees; `delete` is the rule `DELETE` checks).
 - **Lists** are paged in sql. `q` is a substring match on title, body and labels, title matches first, then most recently updated.
 
 | Route | Purpose |
@@ -104,7 +105,7 @@ renaming a sigil moves its issues, labels and notifications, deleting a sigil de
 | `PATCH /api/sigils/{name}/issues/{n}/comments/{id}` `{body}` | issue detail |
 | `DELETE /api/sigils/{name}/issues/{n}/comments/{id}` | issue detail |
 | `GET /api/issues?scope=mine\|all-visible&q=&state=&label=&assignee=&page=&per_page=` | same page shape across sigils you can see in lists (hidden/link-only sigils excluded); `mine` = authored by you (401 if anonymous) |
-| `GET /api/sigils/{name}/labels` | `[{name, color, description, count_open}]`: catalogue entries plus labels used on issues, sorted by name |
+| `GET /api/sigils/{name}/labels` | `[{name, color, description, count_open, can_edit}]`: catalogue entries plus labels used on issues, sorted by name; `can_edit` is whether the viewer may write labels |
 | `PUT /api/sigils/{name}/labels/{label}` `{color?, description?}` | 200 + the label; `color` is `#rrggbb` (null = default); description at most 100 characters; 401/403 without sign-in or edit right |
 | `PATCH /api/sigils/{name}/labels/{label}` `{name}` | 200 + the renamed label; applies to every issue of the sigil; 409 when another label has that name (case-insensitive) |
 | `DELETE /api/sigils/{name}/labels/{label}` | `{ok: true}`; removes the label from every issue of the sigil |

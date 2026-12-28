@@ -20,9 +20,13 @@ export function buildTree(items) {
 const isSelected = (node, selectedId) => String(node.id) === String(selectedId);
 const containsSelected = (node, selectedId) => isSelected(node, selectedId) || node.children.some((child) => containsSelected(child, selectedId));
 
+/** Ids the user opened by hand. Kept across re-renders so picking an item does not close the branch they opened. */
+const opened = new Set();
+
 /**
  * Collapsible tree. renderItem(node, {selected}) returns the row's control (a button or a link); the tree adds the
- * expand toggle and the indent (--depth). Branches that hold the selection start open.
+ * expand toggle and the indent (--depth). Branches that hold the selection, filter matches (context rows) and
+ * branches the user opened start open.
  */
 export function renderTree(roots, { selectedId = null, renderItem }) {
   return h('ul', { class: 'coll-tree' }, roots.map((node) => treeItem(node, 0, selectedId, renderItem)));
@@ -30,7 +34,7 @@ export function renderTree(roots, { selectedId = null, renderItem }) {
 
 function treeItem(node, depth, selectedId, renderItem) {
   const hasChildren = node.children.length > 0;
-  const expanded = node.children.some((child) => containsSelected(child, selectedId));
+  const expanded = node.context || node.children.some((child) => containsSelected(child, selectedId)) || opened.has(node.id);
   const toggle = hasChildren
     ? h('button', { type: 'button', class: 'coll-toggle', 'aria-expanded': String(expanded), 'aria-label': `${expanded ? 'Collapse' : 'Expand'} ${node.name}`,
         onclick: () => setOpen(!group.hidden) }, icon('chevron-right', { size: 12 }))
@@ -39,6 +43,7 @@ function treeItem(node, depth, selectedId, renderItem) {
     node.children.map((child) => treeItem(child, depth + 1, selectedId, renderItem)));
   function setOpen(open) {
     group.hidden = !open;
+    if (open) opened.add(node.id); else opened.delete(node.id);
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${node.name}`);
   }

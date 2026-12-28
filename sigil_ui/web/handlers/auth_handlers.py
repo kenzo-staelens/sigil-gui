@@ -2,8 +2,9 @@ from urllib.parse import quote
 
 from sigil_ui.auth.access import AccessControl
 from sigil_ui.auth.service import LINKS_COOKIE, MAX_LINK_TOKENS, SESSION_COOKIE, SESSION_TTL, AuthService
-from sigil_ui.errors import invalid, not_found
-from sigil_ui.web.http import Request, Response, cookie_header, json_response
+from sigil_ui.errors import not_found
+from sigil_ui.web.guards import require_store
+from sigil_ui.web.http import Request, Response, cookie_header, json_response, signed_out_response
 
 LINK_TTL = 30 * 24 * 3600
 
@@ -15,10 +16,11 @@ class AuthHandlers:
 
     def _me(self, request: Request) -> dict:
         who = request.principal
+        enabled = self.auth.enabled
         return {
-            'enabled': self.auth.enabled, 'user': who.name if self.auth.enabled else None,
-            'role': who.role, 'can_create': who.is_signed_in, 'registration': self.auth.enabled and self.auth.registration,
-            'issues': self.auth.enabled,
+            'enabled': enabled, 'user': who.name if enabled else None,
+            'role': who.role, 'can_create': who.is_signed_in, 'registration': enabled and self.auth.registration,
+            'issues': enabled,
         }
 
     def me(self, request: Request) -> Response:
@@ -30,8 +32,7 @@ class AuthHandlers:
         return response
 
     def _credentials(self, request: Request) -> tuple[str, str]:
-        if not self.auth.enabled:
-            raise invalid('sign-in is not enabled on this server')
+        require_store(self.auth)  # sign-in off: 422
         body = request.json() or {}
         return str(body.get('username', '')), str(body.get('password', ''))
 
@@ -43,9 +44,7 @@ class AuthHandlers:
 
     def logout(self, request: Request) -> Response:
         self.auth.logout(request.cookies.get(SESSION_COOKIE))
-        response = json_response({'ok': True})
-        response.headers['Set-Cookie'] = cookie_header(SESSION_COOKIE, '', max_age=0, secure=request.secure)
-        return response
+        return signed_out_response(request)
 
     def change_password(self, request: Request) -> Response:
         self.access.require_signed_in(request.principal)

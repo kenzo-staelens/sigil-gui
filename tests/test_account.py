@@ -13,12 +13,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sigil_ui.auth.access import AccessControl  # noqa: E402
-from sigil_ui.auth.models import Principal  # noqa: E402
+from sigil_ui.auth.models import Principal, SigilMeta  # noqa: E402
 from sigil_ui.auth.service import SESSION_COOKIE, AuthService  # noqa: E402
 from sigil_ui.auth.store import AuthStore  # noqa: E402
 from sigil_ui.errors import AppError  # noqa: E402
 from sigil_ui.repository import Repository  # noqa: E402
 from sigil_ui.store.fs_store import FsStore  # noqa: E402
+from sigil_ui.web.guards import session_only  # noqa: E402
 from sigil_ui.web.handlers.account_handlers import AccountHandlers  # noqa: E402
 from sigil_ui.web.http import Request  # noqa: E402
 
@@ -69,6 +70,20 @@ class AccountTest(unittest.TestCase):
                 self.auth.update_preferences('alice', bad)
             self.assertEqual(caught.exception.status, 400)
         self.assertEqual(self.store.preferences('alice')['theme'], 'paper')  # failed updates change nothing
+
+    def test_preferences_read_fills_defaults_and_saves_nothing(self):
+        self.assertEqual(self.auth.preferences('bob')['default_visibility'], 'private')
+        self.assertEqual(self.store.preferences('bob'), {})
+
+    def test_describe_takes_a_prefetched_meta_and_usable_collection_hides_others(self):
+        alice = Principal('alice', 'user')
+        self.store.save_meta(SigilMeta('pub', 'bob', 'public'))
+        self.assertEqual(self.access.describe(alice, 'pub', self.store.meta('pub')), self.access.describe(alice, 'pub'))
+        cid = self.store.add_collection('Bobs', None, 'bob', None)
+        self.assertEqual(self.access.usable_collection(Principal('bob', 'user'), cid)['id'], cid)
+        with self.assertRaises(AppError) as caught:
+            self.access.usable_collection(alice, cid)
+        self.assertEqual(caught.exception.status, 404)
 
     # -- sessions ---------------------------------------------------------------------
     def test_sessions_list_revoke_and_password_change(self):
@@ -136,10 +151,10 @@ class AccountTest(unittest.TestCase):
         who = self.identify('GET', basic('alice', secret))
         for handler in (self.handlers.overview, self.handlers.tokens):
             with self.assertRaises(AppError) as caught:
-                self.handlers._run_guarded(handler, self.request(who))
+                session_only(handler)(self.request(who))
             self.assertEqual(caught.exception.status, 401)
         _, session = self.sign_in()
-        self.assertEqual(self.handlers._run_guarded(self.handlers.overview, self.request(session)).status, 200)
+        self.assertEqual(session_only(self.handlers.overview)(self.request(session)).status, 200)
 
     def test_expired_revoked_and_failed_tokens_are_rejected_and_throttled(self):
         secret = self.auth.create_token('alice', 'ci', 1)['token']

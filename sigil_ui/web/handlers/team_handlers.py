@@ -5,14 +5,9 @@ from sigil_ui.auth.service import AuthService
 from sigil_ui.auth.store import TeamOwnsSigils
 from sigil_ui.auth.teams import TeamService
 from sigil_ui.errors import invalid
+from sigil_ui.web.guards import require_store
 from sigil_ui.web.http import Request, Response, json_response
-
-
-def _int(text: str | None, default: int) -> int:
-    try:
-        return int(text) if text is not None else default
-    except ValueError:
-        raise invalid('page and per_page must be numbers') from None
+from sigil_ui.web.params import page_params
 
 
 class TeamHandlers:
@@ -22,9 +17,7 @@ class TeamHandlers:
 
     def _service(self, request: Request) -> TeamService:
         self.access.require_signed_in(request.principal)
-        if self.auth.store is None:
-            raise invalid('sign-in is not enabled on this server')
-        return TeamService(self.auth.store)
+        return TeamService(require_store(self.auth))
 
     @staticmethod
     def _team_id(request: Request) -> int:
@@ -46,7 +39,7 @@ class TeamHandlers:
         """?q=&page=&per_page= -> one page of your teams (every team for site admins)."""
         query = request.query
         return json_response(self._service(request).search(request.principal, query.get('q', ''),
-                                                           _int(query.get('page'), 1), _int(query.get('per_page'), 20)))
+                                                           *page_params(query, 20)))
 
     def detail(self, request: Request) -> Response:
         return json_response(self._service(request).detail(request.principal, self._team_id(request)))
@@ -54,7 +47,7 @@ class TeamHandlers:
     def members(self, request: Request) -> Response:
         query = request.query
         return json_response(self._service(request).members(request.principal, self._team_id(request), query.get('q', ''),
-                                                            _int(query.get('page'), 1), _int(query.get('per_page'), 25)))
+                                                            *page_params(query, 25)))
 
     def users(self, request: Request) -> Response:
         """?q= -> up to 8 usernames, to pick who to add to a team. Needs at least one character, so it is no user dump."""

@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { icon } from './icons.js';
 import { computeLayout } from './node-layout.js';
 import { nodePositions } from './node-positions.js';
 
@@ -16,13 +17,6 @@ const svg = (tag, attrs = {}) => {
   return el;
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-/** 16px line icon for a toolbar button (stroke = currentColor, so it follows the theme). */
-const icon = (...parts) => {
-  const el = svg('svg', { class: 'ne-icon', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5',
-    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' });
-  el.append(...parts);
-  return el;
-};
 
 /**
  * Generic node editor (pan/zoom canvas, draggable nodes, typed ports, edges).
@@ -113,12 +107,13 @@ export class NodeEditor {
     this.#setView({ zoom, x: box.width / 2 - (pos.x + width / 2) * zoom, y: box.height / 2 - (pos.y + height / 2) * zoom });
   }
 
-  select(selection) {
+  /** `reopen`: emit onSelect even when unchanged (click or Enter on the selected node). `keyboard`: reported to onSelect. */
+  select(selection, { reopen = false, keyboard = false } = {}) {
     const same = selection?.type === this.selection?.type && selection?.id === this.selection?.id;
-    if (same) return;
+    if (same && !reopen) return;
     this.selection = selection;
     this.#applySelection();
-    this.options.onSelect?.(selection);
+    this.options.onSelect?.(selection, { keyboard });
   }
 
   positionOf(id) {
@@ -162,15 +157,11 @@ export class NodeEditor {
   #controls() {
     const button = (label, content, onclick) => h('button', { type: 'button', 'aria-label': label, title: label, onclick }, content);
     const zoomBy = (factor) => () => this.#zoomAt(factor, ...this.#viewportCenter());
-    const treeIcon = icon(svg('rect', { x: 5.5, y: 1.5, width: 5, height: 3, rx: 0.5 }),
-      svg('rect', { x: 1.5, y: 11.5, width: 5, height: 3, rx: 0.5 }),
-      svg('rect', { x: 9.5, y: 11.5, width: 5, height: 3, rx: 0.5 }),
-      svg('path', { d: 'M8 4.5v3.5M3.5 11.5V8h9v3.5' }));
     this.controls = h('div', { class: 'ne-controls', role: 'toolbar', 'aria-label': 'Canvas controls' },
-      button(AUTO_LAYOUT, treeIcon, () => this.autoLayout()),
+      button(AUTO_LAYOUT, icon('layout', { size: 14 }), () => this.autoLayout()),
       button('Zoom in', '+', zoomBy(1.2)),
       button('Zoom out', '−', zoomBy(1 / 1.2)),
-      button('Fit', icon(svg('path', { d: 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4' })), () => this.fit()));
+      button('Fit', icon('fit', { size: 14 }), () => this.fit()));
     return this.controls;
   }
 
@@ -244,7 +235,7 @@ export class NodeEditor {
       if (!a || !b) continue;
       const d = NodeEditor.curve(a, b);
       const visible = svg('path', { class: `ne-edge ne-kind-${edge.kind}${edge.error ? ' ne-edge-error' : ''}`, d });
-      if (edge.color) visible.style.stroke = edge.color;
+      if (edge.color && !edge.error) visible.style.stroke = edge.color; // errors: CSS (.ne-edge-error) wins over the owner's colour
       const hit = svg('path', { class: 'ne-edge-hit', d, 'data-edge': edge.id });
       this.edgeLayer.append(visible, hit);
       this.edgeEls.set(edge.id, { visible, hit });
@@ -315,7 +306,7 @@ export class NodeEditor {
     this.viewport.setPointerCapture(event.pointerId);
     if (port) return this.readOnly ? undefined : this.#startConnect(event, port);
     if (nodeEl) {
-      this.select({ type: 'node', id: nodeEl.dataset.id });
+      this.select({ type: 'node', id: nodeEl.dataset.id }, { reopen: true });
       const pos = this.positions.get(nodeEl.dataset.id) ?? { x: 0, y: 0 };
       this.drag = { type: 'move', id: nodeEl.dataset.id, startX: event.clientX, startY: event.clientY, origin: pos, moved: false };
       return;
@@ -435,7 +426,10 @@ export class NodeEditor {
       this.#renderEdges();
       this.#persist();
     }
-    if (sel.type === 'node' && event.key === 'Enter') this.options.onActivate?.(sel.id);
+    if (sel.type === 'node' && event.key === 'Enter') {
+      this.select(sel, { reopen: true, keyboard: true });
+      this.options.onActivate?.(sel.id);
+    }
   }
 
   #onFocusIn(event) {

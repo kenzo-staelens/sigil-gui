@@ -5,6 +5,7 @@ import { toastError } from './components/toast.js';
 import { loadPreferences } from './preferences.js';
 import { loadSession } from './session.js';
 import { initNavbarSearch } from './components/navbar-search.js';
+import { initShortcuts } from './components/shortcuts.js';
 
 route('/', () => import('./views/repository.js'));
 route('/search', () => import('./views/search.js'));
@@ -27,6 +28,7 @@ async function showVersions() {
 }
 
 initNavbarSearch();
+initShortcuts();
 // the session decides what every view shows, so it loads before the first route
 loadSession().catch(() => {}).then(() => loadPreferences().catch(() => {})).then(renderAccount).then(() => startRouter(document.getElementById('app'))).catch(toastError);
 showVersions().catch(() => {});

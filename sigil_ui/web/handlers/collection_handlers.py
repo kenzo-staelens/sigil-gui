@@ -4,25 +4,19 @@ Rights are decided in ``auth/policy.py``. A collection the actor cannot view ans
 With accounts off there are no collections: every route here answers 404.
 """
 
+from typing import Any
+
 from sigil_ui.auth import policy
 from sigil_ui.auth.access import AccessControl
 from sigil_ui.auth.collection_store import CollectionNotEmpty
 from sigil_ui.auth.models import Principal
-from sigil_ui.auth.store import AuthStore
 from sigil_ui.errors import forbidden, invalid, not_found
 from sigil_ui.repository import Repository
+from sigil_ui.web.guards import require_store
 from sigil_ui.web.http import Request, Response, json_response
+from sigil_ui.web.params import id_field, json_object
 
-DEFAULT_LIMIT, MAX_LIMIT = 200, 200
-
-
-def team_roles(store: AuthStore) -> dict[int, dict[str, str]]:
-    """Team id -> {member name: team role}, the input the team rules of the policy need."""
-    return {t['id']: {m['name']: m['role'] for m in t['members']} for t in store.teams()}
-
-
-def _roles_of(roles: dict[int, dict[str, str]], owner: dict) -> dict[str, str]:
-    return roles.get(owner['id'], {}) if owner['type'] == 'team' else {}
+LIMIT = 200  # default and maximum page size of /api/collections
 
 
 def _lookup(tree: list[dict], collection_id: int | None) -> dict | None:
@@ -34,21 +28,6 @@ def _require(tree: list[dict], collection_id: int) -> dict:
     if found is None:
         raise not_found('collection')
     return found
-
-
-def _optional_id(value: object, field: str) -> int | None:
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise invalid(f'"{field}" must be a collection id')
-    return value
-
-
-def _object(request: Request) -> dict:
-    body = request.json()
-    if not isinstance(body, dict):
-        raise invalid('send a json object')
-    return body
 
 
 def _path_id(request: Request) -> int:
@@ -72,14 +51,6 @@ def sigil_counts(tree: list[dict], placed: list[int]) -> tuple[dict[int, int], d
     return direct, subtree
 
 
-def usable_collection(access: AccessControl, who: Principal, collection_id: int) -> dict:
-    """The collection, if ``who`` may put sigils in it (404 when not viewable, 403 when not usable)."""
-    item = _require(access.collection_tree(who), collection_id)
-    if not policy.can_use_collection(who, item['owner'], _roles_of(team_roles(access.store), item['owner'])):
-        raise forbidden('you cannot put sigils in that collection')
-    return item
-
-
 def check_team_fits(owner_team: int | None, collection_owner: dict) -> None:
     """A team-owned sigil goes only into a collection of its own team (a personal sigil may go wherever its rights allow)."""
     if owner_team is not None and (collection_owner['type'] != 'team' or collection_owner['id'] != owner_team):
@@ -90,22 +61,64 @@ def place_sigil(access: AccessControl, who: Principal, name: str, collection_id:
     """Put sigil ``name`` into a collection, or take it out (``None``), with the rights of the policy."""
     meta = access.viewable(who, name)
     tree = access.collection_tree(who)
-    roles = team_roles(access.store)
     if collection_id is None:
         current = _lookup(tree, access.store.collection_of_sigils().get(name))
         if current is None:
             allowed = policy.can_manage(who, meta)
         else:
-            allowed = policy.can_unassign_sigil(who, current['owner'], _roles_of(roles, current['owner']), meta)
+            allowed = policy.can_unassign_sigil(who, current['owner'], access.owner_roles(current['owner']), meta)
         if not allowed:
             raise forbidden('you cannot take this sigil out of its collection')
         access.store.set_sigil_collection(name, None)
         return
     item = _require(tree, collection_id)
     check_team_fits(meta.owner_team, item['owner'])
-    if not policy.can_use_collection(who, item['owner'], _roles_of(roles, item['owner']), meta):
+    if not policy.can_use_collection(who, item['owner'], access.owner_roles(item['owner']), meta):
         raise forbidden('you can only put a sigil you manage into this collection')
     access.store.set_sigil_collection(name, collection_id)
+
+
+def _collection_request(access: AccessControl, body: dict[str, Any]) -> int | None:
+    """The ``collection_id`` a request asks for; ignored with accounts off (there are no collections)."""
+    if access.store is None:
+        return None
+    return id_field(body.get('collection_id'), 'collection_id')
+
+
+def _owner_team(access: AccessControl, who: Principal, requested: int | None, collection_id: int | None) -> int | None:
+    """Team that will own a new sigil: the requested team, else the collection's team, else None (the user).
+
+    Checks the actor is in the team and that the collection fits (a team sigil needs its team's collection).
+    Accounts off: always None.
+    """
+    if access.store is None:
+        return None
+    if requested is not None and requested not in who.team_ids:
+        raise forbidden('you are not in that team')
+    if collection_id is None:
+        return requested
+    owner = access.usable_collection(who, collection_id)['owner']
+    team_id = requested if requested is not None else (owner['id'] if owner['type'] == 'team' else None)
+    check_team_fits(team_id, owner)
+    return team_id
+
+
+def _team_request(access: AccessControl, body: dict[str, Any]) -> int | None:
+    """The ``owner_team`` a JSON body asks for; ignored with accounts off."""
+    if access.store is None:
+        return None
+    return id_field(body.get('owner_team'), 'owner_team', 'team id')
+
+
+def _team_query(access: AccessControl, request: Request) -> int | None:
+    """The ``owner_team`` query parameter of an import; ignored with accounts off."""
+    raw = request.query.get('owner_team')
+    if not raw or access.store is None:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        raise invalid('owner_team must be a team id') from None
 
 
 class CollectionHandlers:
@@ -114,8 +127,7 @@ class CollectionHandlers:
         self.access = access
 
     def _store(self) -> None:
-        if self.access.store is None:
-            raise not_found('collections')
+        require_store(self.access, 'collections')
 
     def _listed_placements(self, who: Principal) -> list[int]:
         """Collection id of every sigil the actor can list (counts never include sigils they cannot see)."""
@@ -124,11 +136,10 @@ class CollectionHandlers:
         return [cid for name, cid in self.access.store.collection_of_sigils().items() if name in listed]
 
     def _entries(self, who: Principal, tree: list[dict]) -> list[dict]:
-        roles = team_roles(self.access.store)
         direct, subtree = sigil_counts(tree, self._listed_placements(who))
         entries = []
         for c in tree:
-            owner_roles = _roles_of(roles, c['owner'])
+            owner_roles = self.access.owner_roles(c['owner'])
             entries.append({**c,
                             'can_manage': policy.can_manage_collection(who, c['owner'], owner_roles),
                             'can_use': policy.can_use_collection(who, c['owner'], owner_roles),
@@ -145,10 +156,10 @@ class CollectionHandlers:
         needle = request.query.get('q', '').strip().lower()
         found = [e for e in self._entries(who, self.access.collection_tree(who)) if needle in e['name'].lower()]
         try:
-            limit = int(request.query.get('limit', DEFAULT_LIMIT))
+            limit = int(request.query.get('limit', LIMIT))
         except ValueError:
             raise invalid('limit must be a number') from None
-        limit = min(max(limit, 1), MAX_LIMIT)
+        limit = min(max(limit, 1), LIMIT)
         return json_response({'items': found[:limit], 'total': len(found)})
 
     def get(self, request: Request) -> Response:
@@ -161,9 +172,9 @@ class CollectionHandlers:
         self._store()
         who = request.principal
         self.access.require_signed_in(who)
-        body = _object(request)
-        parent_id = _optional_id(body.get('parent_id'), 'parent_id')
-        team_id = _optional_id(body.get('owner_team'), 'owner_team')
+        body = json_object(request)
+        parent_id = id_field(body.get('parent_id'), 'parent_id')
+        team_id = id_field(body.get('owner_team'), 'owner_team')
         if parent_id is not None:  # a sub-collection always has its parent's owner (owner_team is ignored)
             owner = _require(self.access.collection_tree(who), parent_id)['owner']
         elif team_id is not None:
@@ -171,7 +182,7 @@ class CollectionHandlers:
             owner = {'type': 'team', 'id': team_id}
         else:
             owner = {'type': 'user', 'id': who.name}
-        if not policy.can_manage_collection(who, owner, _roles_of(team_roles(self.access.store), owner)):
+        if not policy.can_manage_collection(who, owner, self.access.owner_roles(owner)):
             raise forbidden('only the team owner or an admin can add collections there')
         owner_user, owner_team = (owner['id'], None) if owner['type'] == 'user' else (None, owner['id'])
         new_id = self.access.store.add_collection(body.get('name'), parent_id, owner_user, owner_team,
@@ -183,12 +194,12 @@ class CollectionHandlers:
         who = request.principal
         collection_id = _path_id(request)
         item = _require(self.access.collection_tree(who), collection_id)
-        if not policy.can_manage_collection(who, item['owner'], _roles_of(team_roles(self.access.store), item['owner'])):
+        if not policy.can_manage_collection(who, item['owner'], self.access.owner_roles(item['owner'])):
             raise forbidden('only the owner or an admin can change this collection')
-        body = _object(request)
+        body = json_object(request)
         changes = {key: body[key] for key in ('name', 'description') if key in body}
         if 'parent_id' in body:
-            changes['parent_id'] = _optional_id(body['parent_id'], 'parent_id')
+            changes['parent_id'] = id_field(body['parent_id'], 'parent_id')
         self.access.store.update_collection(collection_id, **changes)
         return json_response(self._one(who, collection_id))
 
@@ -197,7 +208,7 @@ class CollectionHandlers:
         who = request.principal
         collection_id = _path_id(request)
         item = _require(self.access.collection_tree(who), collection_id)
-        if not policy.can_manage_collection(who, item['owner'], _roles_of(team_roles(self.access.store), item['owner'])):
+        if not policy.can_manage_collection(who, item['owner'], self.access.owner_roles(item['owner'])):
             raise forbidden('only the owner or an admin can delete this collection')
         cascade = request.query.get('cascade') in ('1', 'true')
         try:
@@ -210,10 +221,10 @@ class CollectionHandlers:
         self._store()
         who = request.principal
         name = request.params['name']
-        body = _object(request)
+        body = json_object(request)
         if 'collection_id' not in body:
             raise invalid('"collection_id" is required')
-        place_sigil(self.access, who, name, _optional_id(body['collection_id'], 'collection_id'))
+        place_sigil(self.access, who, name, id_field(body['collection_id'], 'collection_id'))
         return json_response({'collection': self.access.sigil_collections(who).get(name)})
 
     def routes(self) -> list:

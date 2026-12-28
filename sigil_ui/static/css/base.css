@@ -30,7 +30,7 @@
   :root {
     color-scheme: light;
     --bg: #fff; --surface: #f6f8fa; --surface-2: #eaeef2; --surface-3: #d0d7de;
-    --topbar: #f6f8fa; --border: #d1d9e0; --text: #1f2328; --muted: #59636e; --accent: #0969da;
+    --topbar: #f6f8fa; --border: #d1d9e0; --text: #1f2328; --muted: #545e69; --accent: #0969da;
     --accent-ink: #fff; --danger: #b91c1c; --warn: #92400e; --ok: #1a7f37; --ok-ink: #fff;
     --done: #8250df;
     --shadow: 0 8px 24px rgb(31 35 40 / .15);
@@ -81,11 +81,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   background: var(--surface-3); color: var(--text); text-decoration: none; white-space: nowrap;
 }
-.chip-warn { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
+/* tone chips: the text is the tone mixed 65% toward --text (4.5:1 at 12px on every surface; the tone alone reached 3.6:1 in cobalt) */
+.chip-warn { background: color-mix(in srgb, var(--warn) 12%, transparent); color: color-mix(in srgb, var(--warn) 65%, var(--text)); }
 .chip-accent { background: var(--accent); color: var(--accent-ink); }
 /* sharing-level chips (repository rows, search results): tone from the token, 15% fill, 35% border */
-.chip-private { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
-.chip-team { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.chip-public { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.chip-private { background: color-mix(in srgb, var(--warn) 15%, transparent); color: color-mix(in srgb, var(--warn) 65%, var(--text)); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.chip-team { background: color-mix(in srgb, var(--accent) 15%, transparent); color: color-mix(in srgb, var(--accent) 65%, var(--text)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
+.chip-public { background: color-mix(in srgb, var(--ok) 15%, transparent); color: color-mix(in srgb, var(--ok) 65%, var(--text)); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

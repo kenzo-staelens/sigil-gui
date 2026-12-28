@@ -1,4 +1,4 @@
-import { h, uid } from '../dom.js';
+import { h, setChildren, uid } from '../dom.js';
 import { formatLoose, parseLoose } from './loose.js';
 
 /**
@@ -32,7 +32,7 @@ export function combo(spec, value, emit, ctx, id) {
   function open(showAll = false) {
     const typed = input.value.trim().toLowerCase();
     const shown = options.filter((o) => showAll || String(o).toLowerCase().includes(typed));
-    list.replaceChildren(...shown.map((o) => h('li', {
+    setChildren(list, shown.map((o) => h('li', {
       role: 'option', 'aria-selected': 'false',
       // mousedown, not click: the input's blur would close the list first
       onmousedown: (e) => { e.preventDefault(); choose(o); },

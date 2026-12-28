@@ -1,6 +1,6 @@
 import { confirmDialog } from '../../components/dialog.js';
 import { renderForm } from '../../components/form.js';
-import { h } from '../../dom.js';
+import { h, setChildren } from '../../dom.js';
 import { icon } from '../../components/icons.js';
 
 export const ARG_KINDS = {
@@ -74,7 +74,7 @@ export class ArgsEditor {
   }
 
   #renderList(openIndex) {
-    this.list.replaceChildren(...this.items.map((item, i) => this.#card(item, i, i === openIndex || i === this.reveal?.[0])));
+    setChildren(this.list, this.items.map((item, i) => this.#card(item, i, i === openIndex || i === this.reveal?.[0])));
     if (!this.items.length) this.list.append(h('p', { class: 'muted' }, 'No arguments yet.'));
     if (openIndex !== undefined) this.list.querySelectorAll('.arg-body input, .arg-body textarea')[0]?.focus();
   }
@@ -82,7 +82,7 @@ export class ArgsEditor {
   #body(item, index) {
     const kind = kindOf(item);
     const form = renderForm({
-      fields: this.schema[ARG_KINDS[kind].schema], data: item, ctx: this.ctx, hidden: HIDDEN_KEYS, mono: ['name', 'dest'],
+      fields: this.schema[ARG_KINDS[kind].schema], data: item, ctx: this.ctx, hidden: HIDDEN_KEYS,
       onChange: () => { this.onChange('content'); this.#refreshHeader(item); },
     });
     if (kind === 'argument') return form;
@@ -96,7 +96,7 @@ export class ArgsEditor {
     const card = this.cards?.get(item);
     if (!card) return;
     card.title.textContent = summaryText(item);
-    card.chips.replaceChildren(...summaryChips(item).map((c) => h('span', { class: 'chip' }, c)));
+    setChildren(card.chips, summaryChips(item).map((c) => h('span', { class: 'chip' }, c)));
   }
 
   #card(item, index, open) {

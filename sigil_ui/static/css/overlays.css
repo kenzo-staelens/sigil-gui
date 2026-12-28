@@ -13,6 +13,7 @@ dialog {
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 dialog form { display: grid; gap: 16px; padding: 20px; }
 dialog .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .dialog-actions .coll-delete { margin-right: auto; } /* apart from Save and New sub-collection */
 
 dialog.palette { width: min(640px, 92vw); padding: 12px; margin-top: 12vh; }
 .palette input { margin-bottom: 8px; }

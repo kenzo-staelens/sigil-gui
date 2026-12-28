@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h } from '../dom.js';
 import { collectionField, usableCollections } from './collection-field.js';
-import { cancelButton, confirmDialog, open } from './dialog.js';
+import { cancelButton, confirmDialog, dialogShell, open } from './dialog.js';
 import { session } from '../session.js';
 import { toast, toastError } from './toast.js';
 
@@ -28,8 +28,12 @@ export async function settingsDialog(name, collection = null) {
     try { settings = await api.sharing(name); } catch (e) { toastError(e); return false; }
   }
   const teamOwned = settings.owner?.type === 'team'; // a team-owned sigil has no team level and no team choice
-  const group = collectionField({ id: 'collection', options: await usableCollections(collection), selectedId: collection?.id ?? null });
-  const collectionError = h('div', { class: 'error', role: 'alert' });
+  // only collections of the sigil's owner: its team's, or the owner's personal ones (the collection it has now stays listed)
+  const ofOwner = (o) => (teamOwned ? o.owner?.type === 'team' && String(o.owner.id) === String(settings.owner.id)
+    : o.owner?.type === 'user' && o.owner.id === settings.owner?.id);
+  const options = (await usableCollections(collection)).filter((o) => !sharing || o.id === collection?.id || ofOwner(o));
+  const group = collectionField({ id: 'collection', options, selectedId: collection?.id ?? null });
+  const error = h('div', { class: 'error', role: 'alert' });
 
   const visibility = h('select', { id: 'share-vis', onchange: () => refresh() },
     (teamOwned ? TEAM_VISIBILITY : VISIBILITY).map(([value, label]) => h('option', { value, selected: value === settings.visibility }, label)));
@@ -63,40 +67,48 @@ export async function settingsDialog(name, collection = null) {
       h('div', { class: 'field field-bool' }, linkOn, h('label', { for: 'share-link' }, 'Anyone with the link can view'),
         h('div', { class: 'help' }, 'Read only, works without an account, and is never listed.')),
       linkRow];
-  const form = h('form', { method: 'dialog' },
-    h('h2', {}, `Settings: ${name}`),
-    h('div', { class: 'form' },
+  // Delete is a plain button: as a submit button placed before Save it would take Enter from any field
+  const deleteButton = h('button', { type: 'button', class: 'btn-danger', onclick: () => dialog.close('delete') }, 'Delete this sigil…');
+  const save = h('button', { value: 'ok', class: 'btn-primary' }, 'Save');
+  let saved = collection; // what the server has, once a step succeeded (a later refused step keeps the dialog open)
+
+  const { dialog } = dialogShell({
+    title: `Settings: ${name}`,
+    body: h('div', { class: 'form' },
       sharing && group.row,
-      sharing && collectionError,
+      error,
       sharingFields,
       h('h3', {}, 'Danger zone'),
-      h('div', {}, h('button', { type: 'submit', value: 'delete', class: 'btn-danger' }, 'Delete this sigil…'))),
-    h('div', { class: 'dialog-actions' },
-      cancelButton(), h('button', { value: 'ok', class: 'btn-primary' }, 'Save')));
-  // Nothing inside is focused on open (the collection field used to be): the container takes focus, so Esc works and no value is pre-selected.
-  form.addEventListener('submit', (event) => {
-    if (event.submitter?.value !== 'ok' || group.pick()) return;
-    collectionError.textContent = 'Pick a collection from the suggestions, or clear the field.';
-    event.preventDefault();
+      h('div', {}, deleteButton)),
+    actions: [cancelButton(), save],
+    // Nothing inside is focused on open (the collection field used to be): the container takes focus, so Esc works and no value is pre-selected.
+    dialogProps: { tabindex: -1, autofocus: true },
+    formProps: { onsubmit: async (event) => {
+      event.preventDefault(); // stay open until the server has answered; a refusal shows here
+      const picked = group.pick();
+      if (!picked) { error.textContent = 'Pick a collection from the suggestions, or clear the field.'; return; }
+      save.disabled = true;
+      try {
+        if (picked.id !== (saved?.id ?? null)) saved = (await api.setCollection(name, picked.id)).collection;
+        if (sharing) {
+          await api.setSharing(name, {
+            visibility: visibility.value, team_id: visibility.value === 'team' ? Number(team.value) : undefined,
+            hidden: hidden.checked, link: linkOn.checked, rotate: rotate.checked,
+          });
+        }
+        toast('Saved', 'success');
+        dialog.close('ok');
+      } catch (e) {
+        error.textContent = e.message;
+        save.disabled = false;
+      }
+    } },
   });
-  const dialog = h('dialog', { tabindex: -1, autofocus: true }, form);
   queueMicrotask(() => dialog.focus()); // after showModal() ran, which focuses the first field itself
   const result = await open(dialog);
   if (result === 'delete') return deleteSigil(name);
-  if (result !== 'ok') return false;
-  try {
-    const pickedId = group.pick().id;
-    let saved = collection;
-    if (pickedId !== (collection?.id ?? null)) saved = (await api.setCollection(name, pickedId)).collection;
-    if (sharing) {
-      await api.setSharing(name, {
-        visibility: visibility.value, team_id: visibility.value === 'team' ? Number(team.value) : undefined,
-        hidden: hidden.checked, link: linkOn.checked, rotate: rotate.checked,
-      });
-    }
-    toast('Saved', 'success');
-    return { collection: saved };
-  } catch (e) { toastError(e); return false; }
+  if (result !== 'ok') return saved === collection ? false : { collection: saved }; // cancelled after a collection was already saved
+  return { collection: saved };
 }
 
 async function deleteSigil(name) {

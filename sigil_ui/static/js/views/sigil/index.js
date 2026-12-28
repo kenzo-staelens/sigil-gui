@@ -1,5 +1,6 @@
 import { api } from '../../api.js';
 import { confirmDialog } from '../../components/dialog.js';
+import { plural } from '../../components/format.js';
 import { icon } from '../../components/icons.js';
 import { pickFromPalette } from '../../components/palette.js';
 import { exportItems } from '../../components/export-menu.js';
@@ -7,7 +8,7 @@ import { dropdown, menuItem, menuSeparator } from '../../components/menu.js';
 import { forkSigil } from '../../components/fork.js';
 import { settingsDialog } from '../../components/settings-dialog.js';
 import { toast, toastError } from '../../components/toast.js';
-import { h } from '../../dom.js';
+import { h, setChildren } from '../../dom.js';
 import { navigate } from '../../router.js';
 import { getSchema } from '../../schema.js';
 import { session } from '../../session.js';
@@ -59,7 +60,7 @@ class SigilEditor {
 
   #setIssueCount({ open }) {
     const button = this.tabButtons[Object.keys(this.tabs).indexOf('issues')];
-    button.replaceChildren('Issues', open ? h('span', { class: 'badge' }, String(open)) : '');
+    setChildren(button, 'Issues', open ? h('span', { class: 'badge' }, String(open)) : '');
     button.setAttribute('aria-label', open ? `Issues, ${open} open` : 'Issues');
   }
 
@@ -79,7 +80,7 @@ class SigilEditor {
   #build() {
     const lbl = (text) => h('span', { class: 'lbl' }, text);
     const { edit, manage } = this.access;
-    this.title = h('h1', { title: this.draft.name }, this.draft.name);
+    this.titleEl = this.#titleCrumbs();
     this.status = h('span', { class: 'chip status-chip', role: 'status' }, h('span', { class: 'status-dot', 'aria-hidden': 'true' }), h('span', { class: 'status-text' }));
     // row 1 right: history, jump search, Save. Row 2 right: Export, Fork, Settings, More.
     this.searchBtn = h('button', { type: 'button', class: 'jump-btn', title: 'Jump to… (Ctrl+K)', 'aria-label': 'Jump to a command, argument or file (Ctrl+K)',
@@ -113,7 +114,7 @@ class SigilEditor {
     this.container.append(h('div', { class: 'full-page' },
       h('div', { class: 'sigil-head' },
         h('div', { class: 'sigil-title' },
-          h('a', { href: '#/', class: 'back', 'aria-label': 'Back to sigils' }, '← ', lbl('Sigils')), this.title, this.status),
+          h('a', { href: '#/', class: 'back', 'aria-label': 'Back to sigils' }, '← ', lbl('Sigils')), this.titleEl, this.status),
         h('div', { class: 'sigil-actions' }, historyGroup, edit && h('span', { class: 'head-sep', 'aria-hidden': 'true' }),
           this.searchBtn, this.saveBtn)),
       h('div', { class: 'sigil-tabrow' },
@@ -122,10 +123,26 @@ class SigilEditor {
       h('div', { class: 'tab-panels' }, this.panels)));
   }
 
+  /** Collection trail before the name (`Work / Ops / name`). Only the leaf collection has an id, so only it links; ancestors are plain text. */
+  #titleCrumbs() {
+    const name = h('h1', { title: this.draft.name }, h('span', { 'aria-current': 'page' }, this.draft.name));
+    if (!this.collection) return name;
+    const ancestors = this.collection.path.split(' / ').slice(0, -1);
+    return h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' },
+      h('span', { class: 'crumb-collection' },
+        ancestors.length > 0 && h('span', { class: 'muted' }, `${ancestors.join(' / ')} / `),
+        h('a', { href: `#/search?collection=${this.collection.id}` }, this.collection.name), ' / '),
+      name);
+  }
+
   async #openSettings() {
     const result = await settingsDialog(this.draft.name, this.collection);
-    if (result === 'deleted') navigate('#/');
-    else if (result) this.collection = result.collection;
+    if (result === 'deleted') return navigate('#/');
+    if (!result) return;
+    this.collection = result.collection;
+    const next = this.#titleCrumbs();
+    this.titleEl.replaceWith(next);
+    this.titleEl = next;
   }
 
   /** Throw away every unsaved change, after asking. */
@@ -187,7 +204,7 @@ class SigilEditor {
     const problems = this.draft.diagnostics;
     const errors = problems.filter((d) => d.level === 'error').length;
     const problemsTab = this.tabButtons[Object.keys(this.tabs).indexOf('problems')];
-    problemsTab.replaceChildren('Problems', problems.length ? h('span', { class: errors ? 'badge badge-error' : 'badge' }, String(problems.length)) : '');
+    setChildren(problemsTab, 'Problems', problems.length ? h('span', { class: errors ? 'badge badge-error' : 'badge' }, String(problems.length)) : '');
     problemsTab.setAttribute('aria-label', problems.length ? `Problems, ${problems.length} found${errors ? `, ${errors} errors` : ''}` : 'Problems');
     problemsTab.classList.toggle('has-errors', errors > 0);
   }
@@ -229,7 +246,7 @@ class SigilEditor {
     try {
       this.draft.setDiagnostics(await api.validate(this.draft.name, this.draft.view));
       const n = this.draft.diagnostics.length;
-      toast(n ? `${n} problem(s) found` : 'No problems found', n ? 'info' : 'success');
+      toast(n ? `${plural(n, 'problem')} found` : 'No problems found', n ? 'info' : 'success');
     } catch (e) { toastError(e); }
   }
 

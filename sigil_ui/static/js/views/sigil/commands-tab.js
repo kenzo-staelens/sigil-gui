@@ -2,7 +2,7 @@ import { confirmDialog, formDialog } from '../../components/dialog.js';
 import { NodeEditor } from '../../components/node-editor.js';
 import { track } from '../../components/popups.js';
 import { toast } from '../../components/toast.js';
-import { h } from '../../dom.js';
+import { h, setChildren } from '../../dom.js';
 import { preferences } from '../../preferences.js';
 import { ARG_KINDS } from './args-editor.js';
 import { DEP_PREFIX, buildCommandGraph, connectionProblem, parseArgId } from './command-graph.js';
@@ -26,7 +26,8 @@ export class CommandsTab {
       onclick: (e) => { e.preventDefault(); this.#closeSheet(); },
       onkeydown: (e) => { if (e.key === ' ') { e.preventDefault(); this.#closeSheet(); } } }, 'Close');
     const stage = h('div', { class: 'pane-main' });
-    this.element = h('div', { class: 'split split-sheet' }, stage, h('div', { class: 'pane-side' }, close, this.inspector));
+    this.element = h('div', { class: 'split split-sheet' }, stage,
+      h('div', { class: 'pane-side', role: 'region', 'aria-label': 'Inspector' }, close, this.inspector));
     // Esc closes the sheet and puts focus back on the node that opened it (selection unchanged, so no reopen)
     this.sheet = {
       isOpen: () => NARROW.matches && this.element.classList.contains('sheet-open'),
@@ -37,11 +38,13 @@ export class CommandsTab {
       canConnect: (candidate) => connectionProblem(draft, candidate),
       onConnect: (c) => this.#connect(c),
       onDelete: (sel) => this.#deleteSelection(sel),
-      onSelect: (sel) => {
+      onSelect: (sel, { keyboard }) => {
         this.element.classList.toggle('sheet-open', sel?.type === 'node');
         if (sel?.type === 'node') track(this.sheet);
         this.#renderInspector();
         this.#updateTrace();
+        // Enter opens the sheet and moves focus into it; a pointer click does not
+        if (keyboard && NARROW.matches && sel?.type === 'node') this.inspector.querySelector('input, textarea, select')?.focus();
       },
       onDropEmpty: (drop) => this.#createFromDrop(drop),
       onCreate: (pos) => this.addCommand(draft.commands.root ? 'root' : undefined, pos),
@@ -120,7 +123,7 @@ export class CommandsTab {
     const arg = parseArgId(this.selectedNode);
     const reveal = this.pendingReveal ?? (arg ? [arg.index] : undefined);
     this.pendingReveal = undefined;
-    this.inspector.replaceChildren(renderInspector(this.draft, this.schema, this.selectedId, this.actions, reveal));
+    setChildren(this.inspector, renderInspector(this.draft, this.schema, this.selectedId, this.actions, reveal));
   }
 
   #connect({ from, to, kind }) {

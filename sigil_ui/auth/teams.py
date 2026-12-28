@@ -46,11 +46,9 @@ class TeamService:
 
     def search(self, who: Principal, query: str, page: int, per_page: int) -> dict:
         """One page of your teams (all teams for site admins), ranked by name; no member lists."""
-        teams = [{k: v for k, v in self._described(who, t).items() if k != 'members'} for t in self.mine_raw(who)]
+        teams = [{k: v for k, v in self._described(who, t).items() if k != 'members'}
+                 for t in self.store.teams(None if who.is_admin else who.name)]
         return _paged(search(teams, query), page, per_page)
-
-    def mine_raw(self, who: Principal) -> list[dict]:
-        return self.store.teams(None if who.is_admin else who.name)
 
     def _visible(self, who: Principal, team_id: int) -> dict:
         team = self.store.team(team_id)
@@ -100,7 +98,7 @@ class TeamService:
         self._managed(who, team_id, owner_only=role != 'member')
         if role not in ASSIGNABLE_ROLES:
             raise invalid(f'role must be one of {", ".join(ASSIGNABLE_ROLES)}')
-        if _roles(self.store.team(team_id)).get(user) == 'owner':
+        if self.store.team_roles(team_id).get(user) == 'owner':  # _managed above already proved the team exists
             raise invalid('the owner is already in the team')
         self.store.set_member(team_id, user, role)
 

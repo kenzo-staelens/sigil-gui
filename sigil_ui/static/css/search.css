@@ -9,12 +9,9 @@ a.facet.is-context { color: var(--muted); }
 .repo-layout.no-rail { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 800px) {
   .search-rail { position: static; gap: 8px; }
-  .search-rail .facets { grid-auto-flow: column; justify-content: start; overflow-x: auto; }
+  .search-rail .facets { max-height: 40vh; overflow: auto; }
 }
 .team-result { align-items: center; }
-@media (max-width: 800px) {
-  .search-rail .facets h3 { display: block; align-self: center; margin: 0 8px 0 0; white-space: nowrap; }
-}
 
 /* Navbar suggestions (components/navbar-search.js): under the topbar field, same width, capped to the viewport. */
 .nav-suggest {

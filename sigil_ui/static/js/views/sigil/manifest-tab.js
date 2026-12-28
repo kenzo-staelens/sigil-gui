@@ -35,12 +35,12 @@ export class ManifestTab {
   render() {
     this.#renderRelations();
     const ctx = { options: { repository: this.repositoryNames() } };
-    this.element.replaceChildren(
+    setChildren(this.element,
       h('h2', {}, 'Manifest'),
       h('p', { class: 'muted' }, 'At runtime only include and depends are read.'),
       this.relations,
       renderForm({
-        fields: this.schema.manifest, data: this.draft.manifest, ctx, mono: ['name', 'version'],
+        fields: this.schema.manifest, data: this.draft.manifest, ctx,
         onChange: (key) => this.draft.emit(key === 'depends' ? 'manifest' : 'content'),
       }));
   }

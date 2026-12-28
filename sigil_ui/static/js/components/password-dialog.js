@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { toast } from './toast.js';
-import { open } from './dialog.js';
+import { cancelButton, dialogShell, open } from './dialog.js';
 import { h } from '../dom.js';
 
 export const MIN_PASSWORD = 8;
@@ -24,24 +24,25 @@ export async function changePasswordDialog() {
   const again = passwordField('pw-again', 'Repeat the new password', 'new-password');
   const error = h('div', { class: 'error', role: 'alert' });
   const submit = h('button', { type: 'submit', value: 'ok', class: 'btn-primary' }, 'Change password');
-  const dialog = h('dialog', { 'aria-labelledby': 'pw-title' }, h('form', { method: 'dialog', onsubmit: async (event) => {
-    event.preventDefault(); // stay open until the server has answered
-    if (event.submitter?.value === 'cancel') return dialog.close('cancel');
-    error.textContent = passwordProblem(next.input.value, again.input.value);
-    if (error.textContent) return;
-    submit.disabled = true;
-    try {
-      await api.changePassword(current.input.value, next.input.value);
-      toast('Password changed', 'success');
-      dialog.close('ok');
-    } catch (e) {
-      error.textContent = e.message;
-      submit.disabled = false;
-    }
-  } },
-  h('h2', { id: 'pw-title' }, 'Change password'),
-  h('p', { class: 'muted' }, 'Other sessions are signed out.'), current.row, next.row, again.row, error,
-  h('div', { class: 'dialog-actions' }, h('button', { type: 'button', value: 'cancel', onclick: () => dialog.close('cancel') }, 'Cancel'), submit)));
+  const { dialog } = dialogShell({
+    title: 'Change password',
+    body: [h('p', { class: 'muted' }, 'Other sessions are signed out.'), current.row, next.row, again.row, error],
+    actions: [cancelButton(), submit],
+    formProps: { onsubmit: async (event) => {
+      event.preventDefault(); // stay open until the server has answered
+      error.textContent = passwordProblem(next.input.value, again.input.value);
+      if (error.textContent) return;
+      submit.disabled = true;
+      try {
+        await api.changePassword(current.input.value, next.input.value);
+        toast('Password changed', 'success');
+        dialog.close('ok');
+      } catch (e) {
+        error.textContent = e.message;
+        submit.disabled = false;
+      }
+    } },
+  });
   queueMicrotask(() => current.input.focus());
   return (await open(dialog)) === 'ok';
 }

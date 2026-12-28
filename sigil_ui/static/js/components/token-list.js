@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h, setChildren } from '../dom.js';
 import { confirmDialog } from './dialog.js';
-import { timeAgo } from './session-list.js';
+import { timeAgo } from './format.js';
 import { toast, toastError } from './toast.js';
 import { newTokenDialog } from './token-dialog.js';
 

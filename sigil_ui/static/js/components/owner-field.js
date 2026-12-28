@@ -23,16 +23,20 @@ export async function ownerAndCollection({ idPrefix, current = null, collectionI
   const byId = (id) => options.find((o) => String(o.id) === String(id));
   const start = ownerTeam ?? (byId(collectionId)?.owner?.type === 'team' ? byId(collectionId).owner.id : null);
 
-  const owner = h('select', { id: `${idPrefix}-owner`, onchange: () => rebuild(picker.pick()?.id ?? null) },
+  const teamNote = h('div', { class: 'help' }, 'Team sigils are private to the team.');
+  const owner = h('select', { id: `${idPrefix}-owner`, onchange: () => rebuild(picker.pick()?.id ?? null, picker.input.value) },
     h('option', { value: '' }, 'Me'),
     teams.map((team) => h('option', { value: team.id, selected: String(team.id) === String(start) }, team.name)));
   const slot = h('div');
   let picker = null;
 
-  function rebuild(selectedId) {
+  /** `text` is the collection text as typed: kept on an owner switch, so a refused text shows its message on submit. */
+  function rebuild(selectedId, text) {
     const teamId = owner.value;
+    teamNote.hidden = !teamId;
     const listed = teamId ? options.filter((o) => isTeamOwned(o.owner, teamId)) : options;
     picker = collectionField({ id: `${idPrefix}-collection`, options: listed, selectedId, onSelect: follow });
+    if (text !== undefined) picker.input.value = text;
     setChildren(slot, picker.row);
   }
 
@@ -50,7 +54,7 @@ export async function ownerAndCollection({ idPrefix, current = null, collectionI
   rebuild(collectionId); // an id outside the owner's list is shown blank by the picker
 
   const element = session.enabled && h('div', {},
-    teams.length > 0 && h('div', { class: 'field' }, h('label', { for: `${idPrefix}-owner` }, 'Owner'), owner),
+    teams.length > 0 && h('div', { class: 'field' }, h('label', { for: `${idPrefix}-owner` }, 'Owner'), owner, teamNote),
     slot);
   return {
     element,

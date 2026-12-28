@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, uid } from '../dom.js';
 import { track } from './popups.js';
 
 /**
@@ -7,6 +7,16 @@ import { track } from './popups.js';
  */
 export const cancelButton = (label = 'Cancel') =>
   h('button', { type: 'button', value: 'cancel', onclick: (event) => event.target.closest('dialog').close('cancel') }, label);
+
+/**
+ * The shell of a custom dialog: `dialog > form[method=dialog] > h2 + body + .dialog-actions`, with a unique title id.
+ * Returns {dialog, form}; the caller attaches its submit handling to `form`.
+ */
+export function dialogShell({ title, body, actions, dialogProps = {}, formProps = {} }) {
+  const titleId = uid('dlg-title');
+  const form = h('form', { method: 'dialog', ...formProps }, h('h2', { id: titleId }, title), body, h('div', { class: 'dialog-actions' }, actions));
+  return { form, dialog: h('dialog', { 'aria-labelledby': titleId, ...dialogProps }, form) };
+}
 
 /** Show a <dialog> modally; resolves with its returnValue once closed. Esc closes it (the browser's cancel). */
 export function open(dialog) {
@@ -19,13 +29,11 @@ export function open(dialog) {
 }
 
 export async function confirmDialog(message, { title = 'Are you sure?', confirmLabel = 'Confirm', danger = false } = {}) {
-  const dialog = h('dialog', { 'aria-labelledby': 'dlg-title' },
-    h('form', { method: 'dialog' },
-      h('h2', { id: 'dlg-title' }, title),
-      message && h('p', { class: 'muted' }, message),
-      h('div', { class: 'dialog-actions' },
-        cancelButton(),
-        h('button', { value: 'ok', class: danger ? 'btn-danger' : 'btn-primary', autofocus: true }, confirmLabel))));
+  const { dialog } = dialogShell({
+    title,
+    body: message && h('p', { class: 'muted' }, message),
+    actions: [cancelButton(), h('button', { value: 'ok', class: danger ? 'btn-danger' : 'btn-primary', autofocus: true }, confirmLabel)],
+  });
   return (await open(dialog)) === 'ok';
 }
 
@@ -47,12 +55,11 @@ function buildField(field, id) {
  */
 export async function formDialog({ title, fields, submitLabel = 'Create' }) {
   const built = fields.map((field, i) => ({ field, ...buildField(field, `dlg-${i}`) }));
-  const form = h('form', { method: 'dialog' }, h('h2', {}, title),
-    built.map((b) => b.row),
-    h('div', { class: 'dialog-actions' },
-      cancelButton(),
-      h('button', { value: 'ok', class: 'btn-primary' }, submitLabel)));
-  const dialog = h('dialog', {}, form);
+  const { dialog, form } = dialogShell({
+    title,
+    body: built.map((b) => b.row),
+    actions: [cancelButton(), h('button', { value: 'ok', class: 'btn-primary' }, submitLabel)],
+  });
   form.addEventListener('submit', (event) => {
     if (event.submitter?.value !== 'ok') return;
     let ok = true;

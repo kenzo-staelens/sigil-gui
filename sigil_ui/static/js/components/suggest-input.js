@@ -1,4 +1,4 @@
-import { h, uid } from '../dom.js';
+import { h, setChildren, uid } from '../dom.js';
 
 const DEBOUNCE_MS = 150;
 
@@ -29,7 +29,7 @@ export function suggestInput({ lookup, id, value = '', placeholder = '', label, 
     const text = input.value.trim();
     const names = text.length < minChars ? [] : await Promise.resolve(lookup(text)).catch(() => []);
     if (mine !== ticket) return; // a newer keystroke is already being looked up
-    list.replaceChildren(...names.map((n) => h('li', { role: 'option', 'aria-selected': 'false',
+    setChildren(list, names.map((n) => h('li', { role: 'option', 'aria-selected': 'false',
       onmousedown: (e) => { e.preventDefault(); choose(n); } }, n)));  // mousedown: blur would close the list before a click
     list.hidden = names.length === 0;
     input.setAttribute('aria-expanded', String(names.length > 0));

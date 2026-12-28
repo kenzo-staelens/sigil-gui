@@ -1,8 +1,9 @@
-import { h, uid } from '../dom.js';
+import { h, setChildren, uid } from '../dom.js';
 import { icon } from './icons.js';
 import { formDialog } from './dialog.js';
 import { createWidget } from '../widgets/index.js';
 import { formatLoose, parseLoose } from '../widgets/loose.js';
+import { MONO_KEYS } from '../schema.js';
 
 function setKey(data, key, value) {
   if (value === undefined) delete data[key];
@@ -29,8 +30,8 @@ function extrasEditor(data, knownKeys, onChange) {
   const root = h('div', { class: 'list-widget' });
   const render = () => {
     const keys = Object.keys(data).filter((k) => !knownKeys.has(k));
-    root.replaceChildren(
-      ...keys.map((key) => h('div', { class: 'extras-row' },
+    setChildren(root,
+      keys.map((key) => h('div', { class: 'extras-row' },
         h('input', { type: 'text', value: key, 'aria-label': 'Property name', disabled: true }),
         h('input', {
           type: 'text', value: formatLoose(data[key]), 'aria-label': `Value of ${key}`, spellcheck: false,
@@ -64,9 +65,8 @@ function extrasEditor(data, knownKeys, onChange) {
  * fields: FieldSpec[] from /api/schema; ctx: {options: {...}} for dynamic option lists.
  * `applies_to` fields follow data.action, so irrelevant argparse options stay hidden.
  */
-export function renderForm({ fields: schemaFields, data, ctx = {}, onChange = () => {}, hidden = [], extras = true, mono = [] }) {
-  // mono: keys whose inputs take the monospace identifier style (names, flags, versions)
-  const fields = schemaFields.map((f) => (mono.includes(f.key) ? { ...f, mono: true } : f));
+export function renderForm({ fields: schemaFields, data, ctx = {}, onChange = () => {}, hidden = [], extras = true }) {
+  const fields = schemaFields.map((f) => (MONO_KEYS.has(f.key) ? { ...f, mono: true } : f));
   const visible = fields.filter((f) => !hidden.includes(f.key));
   const rows = new Map();
   const refreshVisibility = () => {

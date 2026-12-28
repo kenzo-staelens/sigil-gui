@@ -1,4 +1,4 @@
-import { h, setChildren } from '../dom.js';
+import { h, setChildren, uid } from '../dom.js';
 import { LIMITS, describeError, isGuest, issueHref, issuesApi } from '../issues-api.js';
 import { avatar } from './avatar.js';
 import { confirmDialog, formDialog } from './dialog.js';
@@ -8,6 +8,8 @@ import { labelChips, labelPill, stateChip } from './issue-labels.js';
 import { when } from './issue-list.js';
 import { dropdown } from './menu.js';
 import { renderMarkdown } from './markdown.js';
+import { track } from './popups.js';
+import { suggestInput } from './suggest-input.js';
 import { toastError } from './toast.js';
 
 /** A small form around one editor ({element, input}); onSave(value) may throw, its message shows and the form stays open. */
@@ -34,8 +36,6 @@ const commentBox = ({ author, verb, created, edited, actions, body, extra = '' }
       h('span', { class: 'issue-comment-actions' }, actions)),
     h('div', { class: 'issue-comment-body' }, body));
 
-const ASSIGNEE_SUGGEST_MS = 200; // debounce for the assignee search
-
 /**
  * One issue: title, body, labels, assignees, comment thread, composer.
  * onBack() returns to the list; onChanged(detail) fires after every successful change (counts may have moved);
@@ -45,13 +45,16 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   let data = null;
   let editing = null; // {kind: 'title'|'body'|'comment', id?}
   let alive = true;
-  let catalogue = null; // label names of the sigil, loaded the first time the label menu opens
+  let catalogue = null; // label rows of the sigil ({name, can_edit, ...}), loaded the first time the label menu opens
+  let refocus = null; // selector in the sidebar to focus after the next render: a change rebuilds the controls
+  let assigning = false; // the assignee panel (remove, add) is open under the Assignees heading
   const back = h('p', { class: 'issue-back' }, h('button', { type: 'button', class: 'btn-quiet', onclick: onBack, 'aria-label': 'Back to issues' }, '← Issues'));
   const head = h('div', { class: 'issue-head' });
   const side = h('aside', { class: 'issue-side', 'aria-label': 'Issue details' });
   const thread = h('div', { class: 'issue-thread' });
   const composerSlot = h('div', { class: 'issue-composer-slot' });
-  const element = h('div', { class: 'issue-detail' }, back, head, side, thread, composerSlot);
+  const dangerSlot = h('div', { class: 'issue-side-danger' }); // own grid cell: under the composer on narrow screens
+  const element = h('div', { class: 'issue-detail' }, back, head, side, thread, composerSlot, dangerSlot);
 
   const apply = (detail) => { data = detail; editing = null; render(); onChanged(detail); };
   const edit = (kind, id) => () => { editing = { kind, id }; render(); };
@@ -60,7 +63,7 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   const save = (call) => async (value) => {
     try { apply(await call(value)); } catch (e) { throw new Error(describeError(e)); }
   };
-  const run = async (call) => { try { apply(await call()); } catch (e) { toastError(new Error(describeError(e))); } };
+  const run = async (call) => { try { apply(await call()); } catch (e) { refocus = null; toastError(new Error(describeError(e))); } };
   const small = (label, onclick, cls = '') => h('button', { type: 'button', class: `btn-quiet ${cls}`, onclick }, label);
 
   // ---- composer: created once so a half-written comment survives re-renders ----
@@ -120,7 +123,8 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   function labelMenu() {
     const selected = new Set(data.labels);
     const list = h('div', { class: 'label-picker' }, h('p', { class: 'muted menu-note' }, 'Loading labels…'));
-    const menu = dropdown({ label: 'Edit labels', summaryContent: [icon('pencil', { size: 14 }), 'Edit'], items: [list] });
+    const menu = dropdown({ label: 'Edit labels', title: 'Edit labels', summaryClass: 'btn-quiet btn-icon issue-labels-edit',
+      summaryContent: icon('gear', { size: 14 }), items: [list] });
     // new label: name it, add it to the catalogue (empty colour and description), then select it; the menu's close saves the issue
     async function createLabel() {
       const answer = await formDialog({ title: 'Create label', submitLabel: 'Create', fields: [{
@@ -130,71 +134,80 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
       if (!answer) return;
       try {
         await issuesApi.saveLabel(sigil, answer.name, {});
-        catalogue = [...(catalogue ?? []), answer.name];
+        catalogue = [...(catalogue ?? []), { name: answer.name, can_edit: true }]; // the save above proved the right
         selected.add(answer.name);
+        refocus = 'summary.issue-labels-edit';
         await run(() => issuesApi.update(sigil, number, { labels: [...selected].sort() }));
       } catch (e) {
         toastError(new Error(describeError(e)));
       }
     }
     const paint = () => {
-      const names = [...new Set([...(catalogue ?? []), ...data.labels])].sort();
+      const names = [...new Set([...(catalogue ?? []).map((l) => l.name), ...data.labels])].sort();
+      // creating a label needs label write rights: any catalogue row says can_edit; an empty catalogue falls back to the issue's edit right
+      const canEdit = catalogue?.length ? catalogue.some((l) => l.can_edit) : data.permissions.edit;
       setChildren(list, names.length
         ? names.map((name) => h('label', { class: 'menu-check' },
           h('input', { type: 'checkbox', checked: selected.has(name), onchange: (event) => {
             if (event.target.checked) selected.add(name); else selected.delete(name);
           } }), labelPill(name, data.label_colors)))
         : h('p', { class: 'muted menu-note' }, 'No labels yet.'),
-      h('button', { type: 'button', class: 'menu-item', onclick: createLabel }, icon('plus', { size: 14 }), 'Create label…'));
+      canEdit && h('button', { type: 'button', class: 'menu-item', onclick: createLabel }, icon('plus', { size: 14 }), 'Create label…'));
     };
     menu.addEventListener('toggle', async () => {
       if (menu.open) {
         if (!catalogue) {
-          try { catalogue = (await issuesApi.labels(sigil)).map((l) => l.name); } catch (e) { catalogue = []; toastError(new Error(describeError(e))); }
+          try { catalogue = await issuesApi.labels(sigil); } catch (e) { catalogue = []; toastError(new Error(describeError(e))); }
         }
         return paint();
       }
       const next = [...selected].sort();
       if (next.join('\n') === [...data.labels].sort().join('\n')) return;
+      refocus = 'summary.issue-labels-edit'; // the menu is rebuilt by the render
       await run(() => issuesApi.update(sigil, number, { labels: next }));
     });
     return menu;
   }
 
-  // ---- assignees: chips with x, and a search box (users who can view the sigil) ----
+  // ---- assignees: rows of avatar and name; the gear opens a panel with remove buttons and a combobox of users
+  // who can view the sigil and are not assigned yet (suggestion-only) ----
+  function setAssigning(on) {
+    assigning = on;
+    if (on) track(assignPopup);
+    refocus = on ? '.assign-picker input' : '.issue-assignees-edit';
+    render();
+  }
+  const assignPopup = { isOpen: () => assigning, close: () => setAssigning(false) }; // Esc closes the panel, popups.js
+
   function assignPicker(names) {
-    const input = h('input', { type: 'text', placeholder: 'Add assignee', 'aria-label': 'Add assignee', autocomplete: 'off' });
-    const suggest = h('ul', { class: 'assign-suggest', hidden: true });
-    const add = (user) => {
-      const name = user.trim();
-      if (name && !names.includes(name)) run(() => issuesApi.update(sigil, number, { assignees: [...names, name] }));
-    };
-    let timer = 0;
-    let ticket = 0;
-    async function suggestFor(q) {
-      const mine = ++ticket;
-      let users = [];
-      try { users = await issuesApi.assignable(sigil, q.trim()); } catch { users = []; }
-      if (mine !== ticket) return;
-      const options = users.filter((u) => !names.includes(u));
-      setChildren(suggest, options.map((u) => h('li', {}, h('button', { type: 'button', onclick: () => add(u) }, avatar(u, 16), u))));
-      suggest.hidden = !options.length;
-    }
-    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => suggestFor(input.value), ASSIGNEE_SUGGEST_MS); });
-    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); add(input.value); } });
-    return h('span', { class: 'assign-picker' }, input, suggest);
+    const picker = suggestInput({ id: uid('issue-assignee'), label: 'Add assignee', placeholder: 'Add assignee', minChars: 0,
+      lookup: async (q) => (await issuesApi.assignable(sigil, q.trim())).filter((u) => !names.includes(u)),
+      onPick: (user) => {
+        assigning = false;
+        refocus = '.issue-assignees-edit';
+        run(() => issuesApi.update(sigil, number, { assignees: [...names, user] }));
+      } });
+    return h('span', { class: 'assign-picker' }, picker.element);
   }
 
-  function assigneesBlock() {
+  function assigneesSection() {
     const p = data.permissions;
     const names = data.assignees ?? [];
     if (!names.length && !p.state) return null;
-    const chip = (name) => h('span', { class: 'assignee-chip' }, avatar(name, 16), name,
-      p.state && h('button', { type: 'button', class: 'btn-quiet btn-icon', 'aria-label': `Remove ${name}`,
-        onclick: () => run(() => issuesApi.update(sigil, number, { assignees: names.filter((n) => n !== name) })) }, icon('x', { size: 12 })));
-    return h('div', { class: 'issue-assignees-row' },
-      names.length ? names.map(chip) : h('span', { class: 'muted' }, 'None'),
-      p.state && names.length < LIMITS.assignees && assignPicker(names));
+    const remove = (name) => h('button', { type: 'button', class: 'btn-quiet btn-icon', 'aria-label': `Remove ${name}`,
+      onclick: () => {
+        refocus = '.assign-picker input';
+        run(() => issuesApi.update(sigil, number, { assignees: names.filter((n) => n !== name) }));
+      } }, icon('x', { size: 12 }));
+    const row = (name, action) => h('li', {}, avatar(name, 20), h('span', { class: 'issue-person-name' }, name), action);
+    const body = assigning && p.state
+      ? h('div', { class: 'issue-assign-edit' },
+        names.length > 0 && h('ul', { class: 'issue-people' }, names.map((name) => row(name, remove(name)))),
+        names.length < LIMITS.assignees && assignPicker(names))
+      : names.length ? h('ul', { class: 'issue-people' }, names.map((name) => row(name))) : h('span', { class: 'muted' }, 'None');
+    return sideSection('Assignees', body, p.state && h('button', { type: 'button', class: 'btn-quiet btn-icon issue-assignees-edit',
+      'aria-label': 'Edit assignees', title: 'Edit assignees', 'aria-expanded': String(assigning),
+      onclick: () => setAssigning(!assigning) }, icon('gear', { size: 14 })));
   }
 
   // ---- render ----
@@ -209,18 +222,16 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
       p.edit && small('Edit title', edit('title')));
   }
 
-  function labelsBlock() {
+  function labelsSection() {
     if (!data.labels.length && !data.permissions.state) return null; // no labels and no way to add one: no section
-    return h('div', { class: 'issue-labels' },
-      data.labels.length ? labelChips(data.labels, { colors: data.label_colors }) : h('span', { class: 'muted' }, 'None'),
+    return sideSection('Labels',
+      data.labels.length ? h('div', { class: 'issue-labels' }, labelChips(data.labels, { colors: data.label_colors })) : h('span', { class: 'muted' }, 'None'),
       data.permissions.state && labelMenu());
   }
 
-  /** A sidebar section: small muted heading over its body; no body, no section. */
-  const sideSection = (title, body) => body && h('section', { class: 'issue-side-section' },
-    h('h3', { class: 'issue-side-head' }, title), body);
-
-  const deleteBlock = () => session?.user && h('div', { class: 'issue-side-danger' }, small('Delete issue', removeIssue, 'btn-danger'));
+  /** A sidebar section: muted heading with an optional icon action at its right, the body below. No body, no section. */
+  const sideSection = (title, body, action = false) => body && h('section', { class: 'issue-side-section' },
+    h('div', { class: 'issue-side-head' }, h('h3', {}, title), action), body);
 
   function bodyBox() {
     const p = data.permissions;
@@ -257,9 +268,14 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
     setChildren(head, titleBlock(),
       h('div', { class: 'issue-meta' }, stateChip(data.state),
         h('span', { class: 'muted' }, `${data.author} opened this issue `, when(data.created))));
-    setChildren(side, sideSection('Assignees', assigneesBlock()), sideSection('Labels', labelsBlock()), deleteBlock());
+    setChildren(side, assigneesSection(), labelsSection());
+    setChildren(dangerSlot, data.permissions.delete && small('Delete issue', removeIssue, 'btn-danger'));
     setChildren(thread, bodyBox(), data.comments.map(commentView));
     syncComposer();
+    if (refocus) {
+      side.querySelector(refocus)?.focus();
+      refocus = null;
+    }
   }
 
   composer.hidden = signIn.hidden = true; // until the issue and its permissions are loaded

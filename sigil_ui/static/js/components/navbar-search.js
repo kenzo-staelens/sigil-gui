@@ -3,7 +3,6 @@ import { session } from '../session.js';
 import { visibilityChip } from '../visibility.js';
 import { track } from './popups.js';
 
-const TYPING = 'input, textarea, select, [contenteditable]';
 const DEBOUNCE_MS = 200;
 const MIN_CHARS = 2;
 const MAX_ROWS = 4; // suggestion rows (sigils + teams); the "See all" row is always last and extra
@@ -29,7 +28,7 @@ async function lookup(q, signal) {
 }
 
 /**
- * Wires the topbar search: Enter opens #/search?q=, "/" focuses it, Esc closes the suggestions then leaves it, the box mirrors the page's q.
+ * Wires the topbar search: Enter opens #/search?q=, Esc closes the suggestions then leaves it, the box mirrors the page's q. "/" is in shortcuts.js.
  * Typing (2+ chars, 200ms debounce) shows up to 4 suggestions under it; the page search itself still runs only on Enter.
  */
 export function initNavbarSearch() {
@@ -87,11 +86,14 @@ export function initNavbarSearch() {
     const group = (label) => nodes.push(h('li', { role: 'presentation', class: 'nav-suggest-group' }, label));
     if (sigils.length) {
       group('Sigils');
-      sigils.forEach((s) => nodes.push(optionRow(`#/sigil/${encodeURIComponent(s.name)}`, [
+      sigils.forEach((s) => {
+      const access = s.access && visibilityChip(s.access);
+      nodes.push(optionRow(`#/sigil/${encodeURIComponent(s.name)}`, [
         h('span', { class: 'nav-suggest-main nav-suggest-sigil' }, s.name),
         s.version && h('span', { class: 'chip muted' }, s.version),
-        s.access && h('span', { class: `chip ${visibilityChip(s.access).tone}` }, visibilityChip(s.access).label),
-      ], 'nav-suggest-row')));
+        access && h('span', { class: `chip ${access.tone}`, title: access.title }, access.label),
+      ], 'nav-suggest-row'));
+    });
     }
     if (teams.length) {
       group('Teams');
@@ -150,12 +152,6 @@ export function initNavbarSearch() {
     close();
     const q = input.value.trim();
     location.hash = q ? `#/search?q=${encodeURIComponent(q)}` : '#/search';
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.(TYPING)) return;
-    event.preventDefault();
-    input.focus();
-    input.select();
   });
 
   const sync = () => {

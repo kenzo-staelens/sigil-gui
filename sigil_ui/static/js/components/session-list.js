@@ -3,22 +3,9 @@ import { h, setChildren } from '../dom.js';
 import { signOut } from './account.js';
 import { confirmDialog } from './dialog.js';
 import { toast, toastError } from './toast.js';
+import { plural, timeAgo } from './format.js';
 
-export const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
-const UNITS = [['day', 86400], ['hour', 3600], ['minute', 60]];
-
-/** "just now", "5 minutes ago", "3 days ago", or "in 2 days" for the future; '' when there is no date. */
-export function timeAgo(iso, now = Date.now()) {
-  const then = Date.parse(iso ?? '');
-  if (Number.isNaN(then)) return '';
-  const seconds = Math.round((now - then) / 1000);
-  const abs = Math.abs(seconds);
-  const [unit, size] = UNITS.find(([, s]) => abs >= s) ?? [];
-  if (!unit) return 'just now';
-  const text = plural(Math.floor(abs / size), unit);
-  return seconds < 0 ? `in ${text}` : `${text} ago`;
-}
+export { timeAgo };
 
 const BROWSERS = [[/Edg\//, 'Edge'], [/OPR\/|Opera/, 'Opera'], [/Firefox\//, 'Firefox'], [/Chrome\/|Chromium\//, 'Chrome'], [/Safari\//, 'Safari'], [/curl\//, 'curl'], [/python-requests|urllib|httpx/i, 'Python']];
 const SYSTEMS = [[/Android/, 'Android'], [/iPhone|iPad|iOS/, 'iOS'], [/Windows/, 'Windows'], [/Mac OS X|Macintosh/, 'macOS'], [/CrOS/, 'ChromeOS'], [/Linux|X11/, 'Linux']];

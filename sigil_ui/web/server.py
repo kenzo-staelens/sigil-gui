@@ -8,7 +8,7 @@ from sigil_ui.auth.access import AccessControl
 from sigil_ui.auth.service import AuthService
 from sigil_ui.auth.store import AuthStore
 from sigil_ui.config import Settings
-from sigil_ui.errors import AppError, not_found
+from sigil_ui.errors import AppError, not_found, too_large
 from sigil_ui.repository import Repository
 from sigil_ui.store.fs_store import FsStore
 
@@ -69,7 +69,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         parts = urlsplit(self.path)
         length = int(self.headers.get('Content-Length') or 0)
         if length > MAX_BODY_BYTES:
-            raise AppError(413, 'request body too large')
+            raise too_large('request body too large')
         return Request(
             method=self.command,
             path=parts.path,

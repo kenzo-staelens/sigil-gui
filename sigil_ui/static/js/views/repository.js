@@ -2,97 +2,14 @@ import { api } from '../api.js';
 import { collectionsDialog } from '../components/collections-dialog.js';
 import { collectionFilter, renderCollections } from '../components/collection-tree.js';
 import { confirmDialog } from '../components/dialog.js';
-import { forkSigil } from '../components/fork.js';
-import { settingsDialog } from '../components/settings-dialog.js';
-import { toast, toastError } from '../components/toast.js';
+import { pager } from '../components/find-form.js';
+import { plural } from '../components/format.js';
 import { icon } from '../components/icons.js';
+import { PER_PAGE, UNCOLLECTED, row } from '../components/sigil-row.js';
+import { toast, toastError } from '../components/toast.js';
 import { h, setChildren } from '../dom.js';
-import { issueHref } from '../issues-api.js';
 import { session } from '../session.js';
-import { visibilityChip } from '../visibility.js';
 import { createSigilFlow } from './create-sigil.js';
-
-export const PER_PAGE = 20;
-const MAX_DEPENDENCIES_SHOWN = 3;
-export const UNCOLLECTED = '__none__'; // the "no collection" value in the search API
-const href = (name) => `#/sigil/${encodeURIComponent(name)}`;
-
-// owner and "you" stay neutral; the sharing chip (tone and label) comes from visibilityChip
-function badges(sigil) {
-  const { access } = sigil;
-  if (!session.enabled || !access) return [];
-  const chip = visibilityChip(access);
-  const owner = access.owner_team ? `Team ${access.owner_team.name}` : access.owner ? `Owner: ${access.owner}` : 'No owner';
-  return [
-    h('span', { class: `chip ${chip.tone}`, title: owner }, chip.label),
-    access.hidden && h('span', { class: 'chip chip-warn', title: 'Not listed for others' }, 'Hidden'),
-    access.shared_by_link && h('span', { class: 'chip', title: 'Anyone with the link can view' }, 'Link'),
-  ];
-}
-
-export const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
-function dependencies(sigil) {
-  if (!sigil.depends.length) return null;
-  const shown = sigil.depends.slice(0, MAX_DEPENDENCIES_SHOWN);
-  const more = sigil.depends.length - shown.length;
-  return h('span', {}, 'Depends on ', shown.map((dep) => sigil.missing?.includes(dep)
-    ? h('span', { class: 'chip chip-warn', }, `${dep} (missing)`)
-    : h('a', { class: 'chip', href: href(dep) }, dep)), more > 0 && ` +${more}`);
-}
-
-/** One overflow menu per row; only what this viewer may do. Outside click / focus-out close it; Esc is handled by popups.js. */
-function rowMenu(sigil, reload) {
-  const close = () => { menu.open = false; };
-  const act = (label, fn) => h('button', { type: 'button', class: 'menu-item', onclick: () => { close(); fn(); } }, label);
-  const download = (label, hint, url, file) => h('a', { class: 'menu-item', href: url, download: file, onclick: close },
-    h('span', {}, label), h('span', { class: 'muted' }, hint));
-  const items = [
-    !sigil.broken && session.can_create && act('Fork', () => forkSigil(sigil.name, sigil.collection)),
-    !sigil.broken && download('Export archive', '.zip', api.exportUrl(sigil.name), `${sigil.name}.zip`),
-    !sigil.broken && download('Export for web', 'main.py runner', api.exportWebUrl(sigil.name), `${sigil.name}-web.zip`),
-    sigil.access?.manage && act('Settings', async () => (await settingsDialog(sigil.name, sigil.collection)) && reload()),
-  ].filter(Boolean);
-  if (!items.length) return null;
-  const menu = h('details', { class: 'menu row-menu' },
-    h('summary', { class: 'btn btn-quiet', 'aria-haspopup': 'menu', 'aria-label': `Actions for ${sigil.name}`, title: 'Actions' }, icon('more')),
-    h('div', { class: 'menu-list menu-right' }, items));
-  return h('div', { class: 'repo-actions' }, menu);
-}
-
-export function row(sigil, { reload, pickCollection }) {
-  const { access } = sigil;
-  const actions = rowMenu(sigil, reload);
-  if (sigil.broken) {
-    return h('li', { class: 'repo-row repo-broken' },
-      h('div', { class: 'repo-main' }, h('div', { class: 'repo-title' }, h('strong', {}, sigil.name), h('span', { class: 'chip chip-warn' }, 'Unreadable')),
-        h('p', { class: 'repo-desc' }, sigil.broken)), actions);
-  }
-  return h('li', { class: 'repo-row' },
-    h('div', { class: 'repo-main' },
-      h('div', { class: 'repo-title' }, h('a', { href: href(sigil.name) }, sigil.name),
-        sigil.version && h('span', { class: 'muted' }, `v${sigil.version}`), badges(sigil)),
-      sigil.description && h('p', { class: 'repo-desc' }, sigil.description),
-      h('div', { class: 'repo-meta' },
-        h('span', {}, `${count(sigil.commands, 'command')} · ${count(sigil.scripts, 'script')}`),
-        sigil.collection && (pickCollection
-          ? h('button', { type: 'button', class: 'tag', onclick: () => pickCollection(sigil.collection.id) }, sigil.collection.path)
-          : h('span', { class: 'tag' }, sigil.collection.path)), // no list to filter here (team page): plain text, not a dead button
-        sigil.open_issues > 0 && h('a', { class: 'muted issue-count', href: issueHref(sigil.name) },
-          icon('issue-open', { size: 14 }), ` ${sigil.open_issues} open`),
-        session.enabled && access?.owner && h('span', {}, access.owner_team && access.visibility === 'public'
-          ? `${access.owner_team.name} · by ${access.owner}` : `by ${access.owner}`), // a private team sigil already shows its team in the chip
-        dependencies(sigil))),
-    actions);
-}
-
-/** Previous / next pager; `go(page)` does the navigation. Hidden when there is only one page. */
-export function pager(page, pages, go) {
-  return h('div', { class: 'pager', hidden: pages <= 1 },
-    h('button', { type: 'button', disabled: page <= 1, onclick: () => go(page - 1) }, icon('chevron-left'), 'Previous'),
-    h('span', { class: 'muted' }, `Page ${page} of ${pages}`),
-    h('button', { type: 'button', disabled: page >= pages, onclick: () => go(page + 1) }, 'Next', icon('chevron-right')));
-}
 
 async function importFile(file, reload) {
   const buffer = await file.arrayBuffer();
@@ -134,6 +51,7 @@ export async function mount(container) {
 
   /** Facets are not shown without accounts (no collections there), and always shown with them: "Manage collections" lives there. */
   function renderFacets(data) {
+    const hadFocus = facets.contains(document.activeElement); // the rebuild drops focus; the selected facet takes it back
     facets.hidden = !session.enabled;
     setChildren(facets, h('h3', {}, 'Collections'), facet('All sigils', ''),
       collectionFilter({ query: state.cq, total: data.collections_total ?? data.collections.length, shown: data.collections.length,
@@ -143,10 +61,11 @@ export async function mount(container) {
       facet('No collection', UNCOLLECTED),
       h('button', { type: 'button', class: 'btn-quiet', onclick: async () => { await collectionsDialog(); load(); } },
         icon('folder'), 'Manage collections'));
+    if (hadFocus) facets.querySelector('[aria-current="true"]')?.focus();
   }
 
   function renderPager(data) {
-    pagerSlot.replaceChildren(pager(state.page, data.pages, (page) => { state.page = page; load(); }));
+    setChildren(pagerSlot, pager(state.page, data.pages, (page) => { state.page = page; load(); }));
   }
 
   const emptyState = () => {
@@ -162,9 +81,9 @@ export async function mount(container) {
       state.page = Math.min(state.page, data.pages);
       renderFacets(data);
       renderPager(data);
-      count.textContent = `${data.total} ${data.total === 1 ? 'sigil' : 'sigils'}`;
+      count.textContent = plural(data.total, 'sigil');
       const ctx = { reload: load, pickCollection: (id) => change({ collection: id }) };
-      list.replaceChildren(...(data.items.length ? data.items.map((s) => row(s, ctx)) : [emptyState()]));
+      setChildren(list, data.items.length ? data.items.map((s) => row(s, ctx)) : emptyState());
     } catch (e) { toastError(e); }
   }
 

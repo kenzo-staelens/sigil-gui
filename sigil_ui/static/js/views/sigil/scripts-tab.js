@@ -74,7 +74,7 @@ export class ScriptsTab {
     this.current = path;
     this.#renderList();
     if (!path || !(path in this.draft.scripts)) {
-      return this.editor.replaceChildren(h('div', { class: 'empty' }, 'Select a script.'));
+      return setChildren(this.editor, h('div', { class: 'empty' }, 'Select a script.'));
     }
     const status = h('div', { class: 'check-status muted', role: 'status' });
     const area = new CodeEditor({
@@ -82,7 +82,7 @@ export class ScriptsTab {
       oninput: (text) => { this.draft.setScript(path, text); this.#scheduleCheck(path, text, status); },
     });
     const helper = this.draft.isHelper(path);
-    this.editor.replaceChildren(
+    setChildren(this.editor,
       h('div', { class: 'script-editor-head' }, h('h2', { class: 'mono' }, path),
         h('div', { class: 'page-actions' },
           isPython(path) && h('button', {

@@ -3,7 +3,8 @@ import { h, setChildren } from '../dom.js';
 import { session } from '../session.js';
 import { avatar } from './avatar.js';
 import { confirmDialog } from './dialog.js';
-import { findForm, pager, plural } from './find-form.js';
+import { findForm, pager } from './find-form.js';
+import { plural } from './format.js';
 import { suggestInput } from './suggest-input.js';
 import { toast, toastError } from './toast.js';
 

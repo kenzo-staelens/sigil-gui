@@ -3,9 +3,13 @@
    Row 2: tabs (left; they scroll inside their own cell) and Export, Fork, Settings, More (right). Both right groups are .sigil-actions. */
 .sigil-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 24px 8px; }
 .sigil-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.sigil-head [hidden] { display: none !important; }
 .sigil-head h1 { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sigil-head .back { color: var(--muted); text-decoration: none; white-space: nowrap; flex: none; }
+/* breadcrumb: collection trail (links only on hover) before the sigil name; one line, the name shrinks last */
+.crumbs { display: flex; align-items: center; min-width: 0; }
+.crumb-collection { flex: none; white-space: nowrap; color: var(--muted); }
+.crumb-collection a { color: var(--muted); text-decoration: none; }
+.crumb-collection a:hover { text-decoration: underline; }
 .sigil-head kbd { font: .75rem var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
 .jump-btn { color: var(--muted); background: var(--bg); min-width: 200px; flex: none; }
 .jump-btn kbd { margin-left: auto; }
@@ -33,7 +37,7 @@
 @media (max-width: 900px) {
   .sigil-head, .sigil-title { gap: 8px; }
   .sigil-tabrow { gap: 8px; }
-  .sigil-head .lbl, .sigil-actions .lbl, .jump-btn .lbl { display: none; }
+  .sigil-head .lbl, .sigil-actions .lbl, .jump-btn .lbl, .crumb-collection { display: none; }
   .jump-btn { min-width: 0; }
   .sigil-actions { gap: 4px; }
   /* status becomes a dot; the text stays for screen readers and in the tooltip */

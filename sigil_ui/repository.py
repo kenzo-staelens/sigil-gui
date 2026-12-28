@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from .analysis.diagnostic import Diagnostic
-from .analysis.graph import build_graph, find_cycle
+from .analysis.graph import find_cycle
 from .analysis.validation import validate_files
 from .errors import conflict, invalid
 from .model.manifest import dependency_names, rename_dependency, rename_inherit
@@ -34,9 +34,6 @@ class Repository:
             fresh[name] = cached if cached and cached[0] == stamp else (stamp, summarize(name, self.store.read(name)))
         self._summaries = fresh
         return [summary for _, summary in fresh.values()]
-
-    def graph(self) -> dict[str, Any]:
-        return build_graph(self.summaries())
 
     def files(self, name: str) -> Files:
         return self.store.read(name)

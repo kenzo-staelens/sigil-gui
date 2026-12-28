@@ -11,12 +11,15 @@
 .panel-head input { width: 220px; }
 .panel-body { padding: 16px; display: grid; gap: 12px; }
 .panel-body + .member-list { border-top: 1px solid var(--border); }
+/* a panel that holds a list (team Sigils): the panel draws the border, the list and its count line sit flush */
+.panel > .repo-list { border: 0; border-radius: 0; }
+.panel > .result-count { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); }
 
 /* sigil list */
 .repo-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .repo-layout:has(.facets[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .facets { display: grid; gap: 2px; position: sticky; top: 12px; }
-.facets h3 { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.facets h3 { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: normal; margin-bottom: 6px; }
 .facet { justify-content: space-between; width: 100%; background: transparent; border-color: transparent; text-align: left; }
 .facet > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .facet[aria-current="true"] { background: var(--surface-2); border-color: var(--border); font-weight: 600; }
@@ -26,12 +29,13 @@
 .coll-tree[role="group"] { margin-top: 2px; }
 .coll-row { display: flex; align-items: center; gap: 2px; min-width: 0; padding-inline-start: calc(var(--depth, 0) * 16px); }
 .coll-row > .facet { flex: 1; min-width: 0; }
+.coll-row > span.facet { display: flex; align-items: center; padding: 3px 12px; } /* team page: a span, so it needs the box the button has */
 .coll-toggle { flex: none; width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .coll-toggle svg { transition: none; }
 .coll-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .coll-toggle-gap { cursor: default; }
 .coll-owner { display: grid; gap: 2px; margin-top: 8px; }
-.coll-owner > h3 { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 4px; }
+.coll-owner > h3 { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: normal; margin: 0 0 4px; }
 .coll-filter { display: grid; gap: 4px; margin-bottom: 6px; }
 .coll-filter-row { display: flex; gap: 4px; align-items: center; }
 .coll-filter-row input { min-width: 0; flex: 1; }
@@ -40,7 +44,7 @@
 /* The markup is not a form (no overlays.css `dialog form` padding): header, body and footer are direct children, so they pad themselves. */
 .coll-dialog { width: min(880px, calc(100vw - 32px)); min-height: min(360px, 80vh); max-height: 80vh; padding: 0; }
 .coll-dialog[open] { display: flex; flex-direction: column; }
-.coll-dialog > h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
+.coll-dialog > h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 16px; }
 .coll-dialog > .dialog-actions { padding: 12px 20px; border-top: 1px solid var(--border); }
 .coll-layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: stretch; padding: 16px 20px; }
 .coll-browse { display: grid; align-content: start; gap: 8px; min-width: 0; min-height: 0; height: 100%; overflow: auto; }
@@ -81,8 +85,7 @@ span.tag { cursor: default; }
 .pager { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 16px; }
 @media (max-width: 800px) {
   .repo-layout { grid-template-columns: 1fr; }
-  .facets { position: static; grid-auto-flow: column; overflow-x: auto; }
-  .facets h3 { display: none; }
+  .facets { position: static; max-height: 40vh; overflow: auto; }
   .repo-row { flex-wrap: wrap; }
 }
 

@@ -2,95 +2,19 @@ from typing import Any
 
 from sigil_ui.analysis.graph import build_graph
 from sigil_ui.auth.access import AccessControl
-from sigil_ui.auth.models import Principal
-from sigil_ui.errors import forbidden, invalid
+from sigil_ui.auth.models import SigilMeta
+from sigil_ui.errors import invalid
 from sigil_ui.repository import Repository
 from sigil_ui.search import page_of, search
 from sigil_ui.store.web_export import web_export
-from sigil_ui.web.handlers.collection_handlers import check_team_fits, place_sigil, sigil_counts, usable_collection
+from sigil_ui.web.handlers.collection_handlers import (_collection_request, _owner_team, _team_query, _team_request,
+                                                       place_sigil, sigil_counts)
+from sigil_ui.web.handlers.search_facets import MAX_FACETS, UNCOLLECTED  # noqa: F401 (re-export: tests)
+from sigil_ui.web.handlers.search_facets import _facets, _in_collection, _of_team, _parse_id
 from sigil_ui.web.http import Request, Response, json_response
+from sigil_ui.web.params import DEFAULT_PER_PAGE, page_params
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-DEFAULT_PER_PAGE, MAX_PER_PAGE = 20, 100
-MAX_FACETS = 30
-UNCOLLECTED = '__none__'  # value of the ``collection`` query parameter for sigils in no collection
-
-
-def _int(text: str | None, default: int) -> int:
-    try:
-        return int(text) if text is not None else default
-    except ValueError:
-        raise invalid('page and per_page must be numbers') from None
-
-
-def _parse_id(text: str | None) -> int | None:
-    try:
-        return int(text) if text is not None else None
-    except ValueError:
-        return None
-
-
-def _parent_map(tree: list[dict]) -> dict[int, int | None]:
-    return {c['id']: c['parent_id'] for c in tree}
-
-
-def _chain(parent: dict[int, int | None], collection_id: int | None) -> set[int]:
-    """``collection_id`` and its ancestors (empty when it is not in ``parent``)."""
-    found: set[int] = set()
-    while collection_id in parent:
-        found.add(collection_id)
-        collection_id = parent[collection_id]
-    return found
-
-
-def _facets(tree: list[dict], direct: dict[int, int], subtree: dict[int, int], needle: str,
-            selected: int | None) -> tuple[list[dict[str, Any]], int]:
-    """Collection facets in tree order. ``needle`` keeps the matches and their ancestors (``context``).
-
-    The selected collection and its ancestors always stay. Past MAX_FACETS the shallowest go first.
-    """
-    parent = _parent_map(tree)
-    needle = needle.strip().lower()
-    matches = {c['id'] for c in tree if needle in c['name'].lower()}
-    keep: set[int] = set()
-    for match in matches:
-        keep |= _chain(parent, match)
-    chain = _chain(parent, selected)
-    order = {c['id']: i for i, c in enumerate(tree)}
-    depth = {c['id']: c['depth'] for c in tree}
-    roots_first = sorted(keep | chain, key=lambda cid: (depth[cid], order[cid]))
-    picked = set(roots_first[:MAX_FACETS]) | chain
-    items = []
-    for c in tree:
-        if c['id'] not in picked:
-            continue
-        item: dict[str, Any] = {'id': c['id'], 'name': c['name'], 'parent_id': c['parent_id'], 'depth': c['depth'],
-                                'count': direct.get(c['id'], 0), 'subtree_count': subtree.get(c['id'], 0),
-                                'owner': c['owner']}
-        if c['id'] not in matches:
-            item['context'] = True
-        items.append(item)
-    return items, len(keep)
-
-
-def _in_collection(tree: list[dict], scoped: list[dict[str, Any]], selected: str, include_sub: bool) -> list[dict[str, Any]]:
-    """Sigils of the ``collection`` query value: one collection (and below it), or ``__none__``."""
-    if selected == UNCOLLECTED:
-        return [s for s in scoped if s['collection'] is None]
-    collection_id = _parse_id(selected)
-    parent = _parent_map(tree)
-    if collection_id not in parent:  # unknown or not viewable: nothing, and nothing leaks
-        return []
-    wanted = {cid for cid in parent if collection_id in (_chain(parent, cid) if include_sub else {cid})}
-    return [s for s in scoped if s['collection'] and s['collection']['id'] in wanted]
-
-
-def _of_team(scoped: list[dict[str, Any]], who: Principal, text: str) -> list[dict[str, Any]]:
-    """Sigils team-owned by team ``text``; nothing unless the actor is a member of that team."""
-    team_id = _parse_id(text)
-    if team_id is None or team_id not in who.team_ids:
-        return []
-    return [s for s in scoped if s['access']['owner_team'] and s['access']['owner_team']['id'] == team_id]
 
 
 class SigilHandlers:
@@ -98,15 +22,45 @@ class SigilHandlers:
         self.repository = repository
         self.access = access
 
-    def _visible_summaries(self, request: Request, placed: dict[str, dict] | None = None) -> list[dict[str, Any]]:
+    def _visible_summaries(self, request: Request, placed: dict[str, dict] | None = None,
+                           summaries: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         who = request.principal
         if placed is None:
             placed = self.access.sigil_collections(who)
-        summaries = self.repository.summaries()
-        listed = set(self.access.listed(who, [s['name'] for s in summaries]))
-        return [{**s, 'access': self.access.describe(who, s['name']), 'collection': placed.get(s['name']),
+        if summaries is None:
+            summaries = self.repository.summaries()
+        names = [s['name'] for s in summaries]
+        metas = self.access.store.metas(names) if self.access.store else {}  # one read for every row below
+        listed = set(self.access.listed(who, names, metas))
+        return [{**s, 'access': self.access.describe(who, s['name'], metas.get(s['name']) or SigilMeta.unmanaged(s['name'])),
+                 'collection': placed.get(s['name']),
                  'collection_path': placed[s['name']]['path'] if s['name'] in placed else None}
                 for s in summaries if s['name'] in listed]
+
+    def _scoped(self, request: Request, visible: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The visible sigils in the query's ``scope`` and ``team``."""
+        scoped = [s for s in visible if self._in_scope(request, s, request.query.get('scope', 'all'))]
+        if request.query.get('team'):
+            scoped = _of_team(scoped, request.principal, request.query['team'])
+        return scoped
+
+    def _page_items(self, request: Request, found: list[dict[str, Any]],
+                    summaries: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int, int]:
+        """One page of ``found`` with its missing dependencies and open issue counts: (items, pages, per_page)."""
+        page, per_page = page_params(request.query, DEFAULT_PER_PAGE)
+        items, pages = page_of(found, page, per_page)
+        existing = {s['name'] for s in summaries}  # all sigils, so unreadable ones are not reported missing
+        items = [{**s, 'missing': [d for d in s['depends'] if d not in existing]} for s in items]
+        if self.access.store:  # issues exist only with accounts on
+            open_issues = self.access.store.issue_counts([s['name'] for s in items])
+            items = [{**s, 'open_issues': open_issues[s['name']]} for s in items]
+        return items, pages, per_page
+
+    def _facets_for(self, request: Request, tree: list[dict], direct: dict[int, int], subtree: dict[int, int],
+                    selected: str | None) -> tuple[list[dict[str, Any]], int]:
+        """Collection facets for ``?cq=``; the selected collection and its ancestors are always among them."""
+        chosen = None if not selected or selected == UNCOLLECTED else _parse_id(selected)
+        return _facets(tree, direct, subtree, request.query.get('cq', ''), chosen)
 
     def list(self, request: Request) -> Response:
         return json_response(self._visible_summaries(request))
@@ -133,73 +87,31 @@ class SigilHandlers:
         query = request.query
         tree = self.access.collection_tree(who)
         placed = self.access.sigil_collections(who, tree)
-        scoped = [s for s in self._visible_summaries(request, placed) if self._in_scope(request, s, query.get('scope', 'all'))]
-        if query.get('team'):
-            scoped = _of_team(scoped, who, query['team'])
+        summaries = self.repository.summaries()
+        scoped = self._scoped(request, self._visible_summaries(request, placed, summaries))
         direct, subtree = sigil_counts(tree, [s['collection']['id'] for s in scoped if s['collection']])
         selected = query.get('collection') if self.access.store else None
         if selected:
             scoped = _in_collection(tree, scoped, selected, query.get('include_sub', '1') != '0')
         found = search(scoped, query.get('q', ''))
-        per_page = min(max(_int(query.get('per_page'), DEFAULT_PER_PAGE), 1), MAX_PER_PAGE)
-        items, pages = page_of(found, _int(query.get('page'), 1), per_page)
-        existing = {s['name'] for s in self.repository.summaries()}  # all sigils, so unreadable ones are not reported missing
-        items = [{**s, 'missing': [d for d in s['depends'] if d not in existing]} for s in items]
-        if self.access.store:  # issues exist only with accounts on
-            open_issues = self.access.store.issue_counts([s['name'] for s in items])
-            items = [{**s, 'open_issues': open_issues[s['name']]} for s in items]
-        chosen = None if not selected or selected == UNCOLLECTED else _parse_id(selected)
-        facets, facets_total = _facets(tree, direct, subtree, query.get('cq', ''), chosen)
+        items, pages, per_page = self._page_items(request, found, summaries)
+        facets, facets_total = self._facets_for(request, tree, direct, subtree, selected)
         return json_response({'items': items, 'total': len(found), 'pages': pages, 'per_page': per_page,
                               'collections': facets, 'collections_total': facets_total})
 
     def graph(self, request: Request) -> Response:
         return json_response(build_graph(self._visible_summaries(request)))
 
-    def _collection_request(self, body: dict[str, Any]) -> int | None:
-        """The ``collection_id`` a request asks for; ignored with accounts off (there are no collections)."""
-        value = body.get('collection_id')
-        if value is None or self.access.store is None:
-            return None
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise invalid('"collection_id" must be a collection id')
-        return value
-
-    def _owner_team(self, who: Principal, requested: int | None, collection_id: int | None) -> int | None:
-        """Team that will own a new sigil: the requested team, else the collection's team, else None (the user).
-
-        Checks the actor is in the team and that the collection fits (a team sigil needs its team's collection).
-        Accounts off: always None.
-        """
-        if self.access.store is None:
-            return None
-        if requested is not None and requested not in who.team_ids:
-            raise forbidden('you are not in that team')
-        if collection_id is None:
-            return requested
-        owner = usable_collection(self.access, who, collection_id)['owner']
-        team_id = requested if requested is not None else (owner['id'] if owner['type'] == 'team' else None)
-        check_team_fits(team_id, owner)
-        return team_id
-
-    def _team_request(self, body: dict[str, Any]) -> int | None:
-        """The ``owner_team`` a JSON body asks for; ignored with accounts off."""
-        value = body.get('owner_team')
-        if value is None or self.access.store is None:
-            return None
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise invalid('"owner_team" must be a team id')
-        return value
-
-    def _team_query(self, request: Request) -> int | None:
-        """The ``owner_team`` query parameter of an import; ignored with accounts off."""
-        raw = request.query.get('owner_team')
-        if not raw or self.access.store is None:
-            return None
-        try:
-            return int(raw)
-        except ValueError:
-            raise invalid('owner_team must be a team id') from None
+    def _register(self, request: Request, name: str, body: dict[str, Any], make) -> Response:
+        """Store a new sigil ``make()`` returns, owned by the actor (or the team and collection the body asks for)."""
+        who = request.principal
+        collection_id = _collection_request(self.access, body)
+        team_id = _owner_team(self.access, who, _team_request(self.access, body), collection_id)
+        view = make()
+        self.access.created(who, name, team_id)  # private, owned by whoever created it (or by the team they chose)
+        if collection_id is not None:
+            place_sigil(self.access, who, name, collection_id)
+        return json_response(self._with_access(request, view), 201)
 
     def create(self, request: Request) -> Response:
         who = request.principal
@@ -208,18 +120,13 @@ class SigilHandlers:
         name = body.get('name')
         if not isinstance(name, str):
             raise invalid('"name" is required')
-        collection_id = self._collection_request(body)
-        team_id = self._owner_team(who, self._team_request(body), collection_id)
-        created = self.repository.create(name)
-        self.access.created(who, name, team_id)
-        if collection_id is not None:
-            place_sigil(self.access, who, name, collection_id)
-        return json_response(self._with_access(request, created), 201)
+        return self._register(request, name, body, lambda: self.repository.create(name))
 
     def _with_access(self, request: Request, view: dict[str, Any]) -> dict[str, Any]:
         who = request.principal
-        return {**view, 'access': self.access.describe(who, view['name']),
-                'collection': self.access.sigil_collections(who).get(view['name'])}
+        name = view['name']
+        return {**view, 'access': self.access.describe(who, name, self.access.meta(name)),
+                'collection': self.access.sigil_collections(who).get(name)}
 
     def get(self, request: Request) -> Response:
         name = request.params['name']
@@ -263,13 +170,7 @@ class SigilHandlers:
         new_name = body.get('name')
         if not isinstance(new_name, str):
             raise invalid('"name" is required')
-        collection_id = self._collection_request(body)
-        team_id = self._owner_team(who, self._team_request(body), collection_id)
-        forked = self.repository.fork(name, new_name)
-        self.access.created(who, new_name, team_id)  # private, owned by whoever forked (or by the team they chose)
-        if collection_id is not None:
-            place_sigil(self.access, who, new_name, collection_id)
-        return json_response(self._with_access(request, forked), 201)
+        return self._register(request, new_name, body, lambda: self.repository.fork(name, new_name))
 
     def export(self, request: Request) -> Response:
         name = request.params['name']
@@ -293,7 +194,7 @@ class SigilHandlers:
         if len(request.body) > MAX_UPLOAD_BYTES:
             raise invalid('archive is too large')
         overwrite = request.query.get('overwrite') == '1'
-        team_id = self._owner_team(who, self._team_query(request), None)
+        team_id = _owner_team(self.access, who, _team_query(self.access, request), None)
         # overwriting someone else's sigil needs the same right as editing it
         name = self.repository.archive_name(request.body)
         if overwrite and self.repository.store.exists(name):

@@ -6,8 +6,8 @@ import { labelPill } from './issue-labels.js';
 const DEFAULT_SWATCH = '#8d96a0'; // shown for a label without its own colour; saving a colour sets one
 
 /**
- * Label catalogue of one sigil: colour, description, rename, delete. Anyone who can edit the sigil may change it;
- * the server's 403 is shown inline (not a crash). Resolves when the dialog closes.
+ * Label catalogue of one sigil: colour, description, rename, delete. Rows with can_edit are editable; the server's
+ * 403 is shown inline (not a crash). Resolves when the dialog closes.
  */
 export function manageLabelsDialog(sigil) {
   const message = h('div', { class: 'banner banner-error', role: 'alert', hidden: true });
@@ -50,15 +50,17 @@ export function manageLabelsDialog(sigil) {
     if (sure) act(() => issuesApi.deleteLabel(sigil, entry.name));
   }
 
+  // each row carries its own can_edit: rows the viewer may not change show their values read-only
   const row = (entry) => h('li', { class: 'label-admin-row' },
     h('input', { type: 'color', value: entry.color ?? DEFAULT_SWATCH, 'aria-label': `Colour of ${entry.name}`,
+      disabled: !entry.can_edit,
       onchange: (event) => act(() => issuesApi.saveLabel(sigil, entry.name, { color: event.target.value })) }),
     h('div', { class: 'label-admin-name' }, labelPill(entry.name, { [entry.name]: entry.color }),
       h('span', { class: 'muted' }, `${entry.count_open} open`)),
     h('input', { type: 'text', maxLength: LIMITS.description, value: entry.description ?? '', placeholder: 'Description',
-      'aria-label': `Description of ${entry.name}`,
+      'aria-label': `Description of ${entry.name}`, readOnly: !entry.can_edit,
       onchange: (event) => act(() => issuesApi.saveLabel(sigil, entry.name, { description: event.target.value.trim() })) }),
-    h('div', { class: 'label-admin-actions' },
+    entry.can_edit && h('div', { class: 'label-admin-actions' },
       h('button', { type: 'button', onclick: () => rename(entry) }, 'Rename'),
       h('button', { type: 'button', class: 'btn-danger', onclick: () => remove(entry) }, 'Delete')));
 

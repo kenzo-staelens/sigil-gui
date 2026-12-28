@@ -26,6 +26,6 @@ export class DiagnosticsTab {
         ? h('ul', { class: 'diagnostics' }, diagnostics.map((d) => h('li', { class: `diag diag-${d.level}` },
           h('span', { class: 'diag-icon', 'aria-hidden': 'true' }, icon(ICONS[d.level], { size: 14 })), h('span', { class: 'sr-only' }, `${d.level}: `), d.message)))
         : h('p', { class: 'muted' }, 'No problems.'),
-      errors > 0 && h('p', { class: 'muted' }, `${errors} error(s) will stop the sigil from loading.`));
+      errors > 0 && h('p', { class: 'muted' }, `${errors} error${errors === 1 ? '' : 's'} will stop the sigil from loading.`));
   }
 }

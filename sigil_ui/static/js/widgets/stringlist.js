@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, setChildren } from '../dom.js';
 import { icon } from '../components/icons.js';
 
 /** Ordered list of strings with add/remove (flags, requirements, aliases...). */
@@ -8,8 +8,8 @@ export function stringlist(spec, value, emit, _ctx, id) {
   const commit = () => emit(items.length ? items.filter((i) => i !== '') : undefined);
 
   const render = (focusIndex) => {
-    root.replaceChildren(
-      ...items.map((item, i) => h('div', { class: 'list-row' },
+    setChildren(root,
+      items.map((item, i) => h('div', { class: 'list-row' },
         h('input', {
           type: 'text', value: item, spellcheck: false, autocomplete: 'off', class: spec.mono ? 'mono' : undefined,
           'aria-label': `${spec.label} ${i + 1}`,

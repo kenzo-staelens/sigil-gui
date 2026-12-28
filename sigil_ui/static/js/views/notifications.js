@@ -1,7 +1,7 @@
 import { h, setChildren } from '../dom.js';
 import { pager } from '../components/find-form.js';
+import { when } from '../components/format.js';
 import { icon } from '../components/icons.js';
-import { when } from '../components/issue-list.js';
 import { refreshNotificationCount } from '../components/notification-bell.js';
 import { toastError } from '../components/toast.js';
 import { describeError, isGuest, issueHref, issuesEnabled, notificationsApi } from '../issues-api.js';

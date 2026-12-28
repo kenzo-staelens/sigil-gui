@@ -4,7 +4,7 @@ import { session } from '../session.js';
 import { collectionField, pathOf } from './collection-field.js';
 import { cancelButton, confirmDialog, open } from './dialog.js';
 import { renderCollections } from './collection-tree.js';
-import { plural } from './find-form.js';
+import { plural } from './format.js';
 import { icon } from './icons.js';
 import { toast, toastError } from './toast.js';
 
@@ -12,7 +12,7 @@ const MAX_DEPTH = 5; // root = 1, same limit as the server
 const MAX_NAME = 60;
 const MAX_DESCRIPTION = 500;
 const keyOf = (owner) => `${owner.type}:${owner.id}`;
-const ownerLabel = (owner) => (owner.type === 'user' && owner.id === session.user ? 'you' : owner.name);
+const ownerLabel = (owner) => (owner.type === 'user' && owner.id === session.user ? 'Me' : owner.name);
 const field = (label, control) => h('div', { class: 'field' }, h('label', { for: control.id }, label), control);
 
 /**
@@ -35,12 +35,14 @@ class CollectionManager {
 
   get selected() { return this.items.find((item) => item.id === this.selectedId) ?? null; }
 
+  /** Resolves false when the list could not be loaded (the dialog is then not shown). */
   async load(selectId) {
-    try { this.items = (await api.collections.list({ limit: 200 })).items; } catch (e) { toastError(e); return; }
-    this.selectedId = selectId ?? null;
+    try { this.items = (await api.collections.list({ limit: 200 })).items; } catch (e) { toastError(e); return false; }
+    this.selectedId = selectId ?? this.items[0]?.id ?? null; // nothing chosen: the first collection
     this.creating = false;
-    if (!this.items.length) return this.startCreating(false);
-    this.render();
+    if (this.items.length) this.render();
+    else await this.startCreating(false);
+    return true;
   }
 
   /** A top-level collection (parentChosen false) or a sub-collection of the selected one. */
@@ -65,10 +67,11 @@ class CollectionManager {
     setChildren(this.browse,
       h('div', { class: 'coll-browse-head' }, h('button', { type: 'button', class: 'btn', onclick: () => this.startCreating(false) }, icon('plus'), 'New collection')),
       this.items.length
-        ? renderCollections(this.items, { selectedId: this.creating ? null : this.selectedId, renderItem: (node, { selected }) => this.browseItem(node, selected) })
+        ? renderCollections(this.items, { selectedId: this.selectedId, renderItem: (node, { selected }) => this.browseItem(node, selected) })
         : h('p', { class: 'muted' }, 'No collections yet.'));
     const node = this.creating ? null : this.selected;
-    setChildren(this.detail, this.creating ? this.newForm() : node ? this.existing(node) : h('p', { class: 'muted' }, 'Select a collection to see or change it.'));
+    setChildren(this.detail, this.creating ? this.newForm() : node && this.existing(node));
+    if (this.creating) this.detail.querySelector('#coll-name').focus();
   }
 
   browseItem(node, selected) {
@@ -95,7 +98,7 @@ class CollectionManager {
       h('div', { class: 'form' }, field('Name', name), field('Description', description), parent.row, this.facts(node)),
       error,
       h('div', { class: 'dialog-actions' },
-        h('button', { type: 'button', class: 'btn-danger', onclick: () => this.remove(node) }, icon('trash'), 'Delete'),
+        h('button', { type: 'button', class: 'btn-danger coll-delete', onclick: () => this.remove(node) }, icon('trash'), 'Delete'),
         node.depth < MAX_DEPTH && h('button', { type: 'button', onclick: () => this.startCreating(true) }, icon('plus'), 'New sub-collection'),
         h('button', { type: 'submit', class: 'btn-primary' }, 'Save')));
   }
@@ -113,9 +116,9 @@ class CollectionManager {
 
   newForm() {
     const parent = this.selected; // set when a sub-collection is started from its row
-    const name = h('input', { id: 'coll-name', type: 'text', maxLength: MAX_NAME, autocomplete: 'off' });
+    const name = h('input', { id: 'coll-name', type: 'text', maxLength: MAX_NAME, autocomplete: 'off', autofocus: true });
     const description = h('input', { id: 'coll-description', type: 'text', maxLength: MAX_DESCRIPTION, autocomplete: 'off' });
-    const owner = h('select', { id: 'coll-owner' }, h('option', { value: '' }, 'You'),
+    const owner = h('select', { id: 'coll-owner' }, h('option', { value: '' }, 'Me'),
       this.teams.map((team) => h('option', { value: team.id }, team.name)));
     const error = h('div', { class: 'error', role: 'alert' });
     return h('form', { class: 'coll-form', onsubmit: (event) => {
@@ -183,6 +186,6 @@ class CollectionManager {
 /** Manage collections in a dialog. Resolves when it is closed; the caller refreshes whatever shows them. */
 export async function collectionsDialog() {
   const manager = new CollectionManager();
-  await manager.load(null);
+  if (!await manager.load(null)) return; // blank panes are worse than the toast
   await open(manager.dialog);
 }

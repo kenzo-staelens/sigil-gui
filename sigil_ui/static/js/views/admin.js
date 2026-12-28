@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { confirmDialog, formDialog } from '../components/dialog.js';
 import { icon } from '../components/icons.js';
 import { toast, toastError } from '../components/toast.js';
-import { h } from '../dom.js';
+import { h, setChildren } from '../dom.js';
 import { navigate } from '../router.js';
 import { isAdmin, session } from '../session.js';
 
@@ -48,7 +48,7 @@ export async function mount(container) {
   if (!isAdmin()) { navigate('#/'); return {}; }
   const users = h('tbody');
   async function load() {
-    try { users.replaceChildren(...(await api.admin.users()).map((user) => userRow(user, load))); } catch (e) { toastError(e); }
+    try { setChildren(users, (await api.admin.users()).map((user) => userRow(user, load))); } catch (e) { toastError(e); }
   }
   container.append(h('section', { class: 'page' },
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Site administration'))),

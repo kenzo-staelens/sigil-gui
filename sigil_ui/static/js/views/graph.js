@@ -1,14 +1,14 @@
 import { api } from '../api.js';
 import { colorFor } from '../components/node-color.js';
 import { NodeEditor } from '../components/node-editor.js';
-import { plural } from '../components/find-form.js';
 import { confirmDialog } from '../components/dialog.js';
+import { createSigilFlow } from '../components/create-sigil-flow.js';
+import { plural } from '../components/format.js';
 import { icon } from '../components/icons.js';
 import { toast, toastError } from '../components/toast.js';
-import { h } from '../dom.js';
+import { h, setChildren } from '../dom.js';
 import { navigate } from '../router.js';
 import { session } from '../session.js';
-import { createSigilFlow } from './create-sigil.js';
 import { focusSubgraph } from './graph-focus.js';
 
 const MISSING_PREFIX = 'missing:';
@@ -90,8 +90,8 @@ export async function mount(container, { query = {} } = {}) {
 
   function renderSide() {
     const sel = editor.selection;
-    if (sel?.type === 'node') return side.replaceChildren(sigilPanel(sel.id), legend());
-    side.replaceChildren(
+    if (sel?.type === 'node') return setChildren(side, sigilPanel(sel.id), legend());
+    setChildren(side,
       h('h2', {}, 'Dependency graph'),
       h('p', { class: 'muted' }, 'Drag to add a dependency. Del removes the selected line.'),
       legend());
@@ -134,7 +134,7 @@ export async function mount(container, { query = {} } = {}) {
   }
 
   function renderMessage(...children) {
-    empty.replaceChildren(...children);
+    setChildren(empty, ...children);
     empty.hidden = false;
     split.hidden = true;
   }

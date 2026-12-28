@@ -4,6 +4,7 @@ import { navigate } from '../router.js';
 import { isAdmin, loadSession, session } from '../session.js';
 import { avatar } from './avatar.js';
 import { icon } from './icons.js';
+import { dropdown, menuItem, menuSeparator } from './menu.js';
 import { notificationBell, stopNotificationBell } from './notification-bell.js';
 import { themeCycleButton, themeMenuItem } from './theme.js';
 import { toastError } from './toast.js';
@@ -16,37 +17,27 @@ export async function signOut() {
   location.reload(); // drop everything that was fetched with the old identity
 }
 
-// dropdowns (every details.menu, also the row menus) close on outside click and focus leaving them.
-// Esc goes through the popup stack (popups.js), which returns focus to the summary button.
-const closeMenusExcept = (target) => document.querySelectorAll('details.menu[open]').forEach((m) => { if (!m.contains(target)) m.open = false; });
-document.addEventListener('click', (e) => closeMenusExcept(e.target));
-document.addEventListener('focusin', (e) => closeMenusExcept(e.target));
-document.addEventListener('toggle', (e) => {
-  const menu = e.target;
-  if (!menu.matches?.('details.menu') || !menu.open) return; // toggle does not bubble: the capture listener sees every menu
-  track({ isOpen: () => menu.open, close: () => { menu.open = false; menu.querySelector('summary').focus(); } });
-}, true);
-
 // Sign in / Register are redundant on the sign-in page itself
 const syncGuestButtons = () => document.querySelectorAll('.guest-auth').forEach((a) => { a.hidden = location.hash.startsWith('#/login'); });
 window.addEventListener('hashchange', syncGuestButtons);
 
-/** The GitHub-style account dropdown: who you are, your pages, sign out. */
+/** The GitHub-style account dropdown: who you are, your pages, theme, sign out. */
 function userMenu() {
-  const close = () => { menu.open = false; };
-  const link = (label, href) => h('a', { class: 'menu-item', href, onclick: close }, label);
-  const menu = h('details', { class: 'menu user-menu' },
-    h('summary', { class: 'user-button', 'aria-haspopup': 'menu', 'aria-label': `Account menu of ${session.user}` },
-      avatar(session.user, 26), h('span', { class: 'user-name' }, session.user), icon('chevron-down', { size: 12 })),
-    h('div', { class: 'menu-list menu-right' },
+  return dropdown({
+    label: `Account menu of ${session.user}`,
+    summaryClass: 'user-button',
+    summaryContent: [avatar(session.user, 26), h('span', { class: 'user-name' }, session.user), icon('chevron-down', { size: 12 })],
+    items: [
       h('div', { class: 'menu-head' }, h('span', { class: 'muted' }, 'Signed in as'), h('strong', {}, session.user), isAdmin() && h('span', { class: 'chip' }, 'site admin')),
-      link('Your profile', '#/account'), link('Your teams', '#/teams'),
-      isAdmin() && link('Administration', '#/admin'),
-      h('hr', { class: 'menu-sep' }),
+      menuItem('Your profile', null, { href: '#/account' }),
+      menuItem('Your teams', null, { href: '#/teams' }),
+      isAdmin() && menuItem('Administration', null, { href: '#/admin' }),
+      menuSeparator(),
       themeMenuItem(),
-      h('hr', { class: 'menu-sep' }),
-      h('button', { type: 'button', class: 'menu-item', onclick: signOut }, 'Sign out')));
-  return menu;
+      menuSeparator(),
+      menuItem('Sign out', null, { onclick: signOut }),
+    ],
+  });
 }
 
 /** Topbar: account dropdown (theme inside), or for visitors sign in/register plus a compact theme button. */

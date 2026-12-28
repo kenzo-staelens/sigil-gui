@@ -19,7 +19,7 @@
 .ne-edge.ne-kind-inherit { stroke: var(--kind-inherit); stroke-dasharray: 7 4; }
 .ne-edge.ne-kind-dep { stroke: var(--kind-dep); }
 .ne-edge.ne-selected { stroke-width: 4.5; filter: drop-shadow(0 0 4px currentColor); }
-.ne-edge-error { stroke: var(--danger) !important; }
+.ne-edge.ne-edge-error { stroke: var(--danger); }
 .ne-preview { opacity: .7; }
 .ne-edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
 
@@ -71,12 +71,11 @@
   width: 28px; height: 28px; min-width: 0; padding: 0; margin: 0; box-sizing: border-box; font-size: 14px; line-height: 1;
   justify-content: center; background: var(--surface); border-color: var(--border);
 }
-.ne-controls .ne-icon { width: 14px; height: 14px; flex: none; }
 /* gesture hint: plain muted text at the bottom-left, no box, never takes the pointer (full text in its title) */
 .ne-hint {
   position: absolute; left: 10px; right: 10px; bottom: 10px; pointer-events: none; user-select: none;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 12px; line-height: 1.4; color: var(--muted); opacity: .6;
+  font-size: 12px; line-height: 1.4; color: var(--muted); opacity: .8;
 }
 
 /* path from root to the selected command */

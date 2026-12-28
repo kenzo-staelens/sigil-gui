@@ -23,5 +23,3 @@ export function pager(page, pages, go) {
     h('span', { class: 'muted' }, `Page ${page} of ${pages}`),
     h('button', { type: 'button', disabled: page >= pages, onclick: () => go(page + 1) }, 'Next', icon('chevron-right')));
 }
-
-export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

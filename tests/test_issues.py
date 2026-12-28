@@ -105,7 +105,7 @@ class IssueTest(unittest.TestCase):
         self.assertEqual(self.call(self.handlers.list, self.anon)[0]['total'], 1)
         self.assertNotIn('body', self.call(self.handlers.list, self.anon)[0]['items'][0])
         self.assertEqual(self.call(self.handlers.get, self.anon, n='1')[0]['permissions'],
-                         {'comment': False, 'edit': False, 'state': False})
+                         {'comment': False, 'edit': False, 'state': False, 'delete': False})
         self.assertEqual(self.status(self.handlers.create, self.anon, {'title': 'x'}), 401)
         self.assertEqual(self.status(self.handlers.add_comment, self.anon, {'body': 'x'}, n='1'), 401)
         self.assertEqual(self.status(self.handlers.update, self.anon, {'state': 'closed'}, n='1'), 401)
@@ -132,6 +132,14 @@ class IssueTest(unittest.TestCase):
         self.assertEqual(self.call(self.handlers.update, self.alice, {'state': 'open'}, **n)[0]['state'], 'open')  # owner can edit
         self.assertEqual(self.call(self.handlers.update, self.alice, {'title': 'T'}, **n)[0]['title'], 'T')  # and manage
         self.assertEqual(self.call(self.handlers.update, self.bob, {'body': 'b'}, **n)[0]['body'], 'b')
+
+    def test_delete_permission_matches_delete_rule(self):
+        self.share()
+        self.open_issue(self.bob)
+        permission = lambda who: self.call(self.handlers.get, who, n='1')[0]['permissions']['delete']  # noqa: E731
+        self.assertEqual([permission(who) for who in (self.bob, self.alice, self.admin, self.carol, self.anon)],
+                         [True, True, True, False, False])
+        self.assertEqual(self.status(self.handlers.delete, self.carol, n='1'), 403)
 
     def test_team_member_can_close_but_not_edit_text(self):
         team = self.store.add_team('crew', 'alice')
@@ -290,11 +298,15 @@ class IssueTest(unittest.TestCase):
         listed, _ = self.call(labels.list_labels, self.anon)
         self.assertEqual([(x['name'], x['color'], x['count_open']) for x in listed],
                          [('Bug', default_label_color('Bug'), 1), ('ui', default_label_color('ui'), 1)])
+        self.assertEqual({x['can_edit'] for x in listed}, {False})
+        self.assertEqual({x['can_edit'] for x in self.call(labels.list_labels, self.bob)[0]}, {False})
+        self.assertEqual({x['can_edit'] for x in self.call(labels.list_labels, self.alice)[0]}, {True})
         self.assertEqual(self.status(labels.put_label, self.bob, {'color': '#AABBCC'}, label='bug'), 403)
         self.assertEqual(self.status(labels.put_label, self.alice, {'color': 'red'}, label='bug'), 422)
         self.assertEqual(self.status(labels.put_label, self.alice, {'description': 'x' * 101}, label='bug'), 422)
         put, status = self.call(labels.put_label, self.alice, {'color': '#AABBCC', 'description': 'Broken'}, label='bug')
-        self.assertEqual((status, put), (200, {'name': 'bug', 'color': '#aabbcc', 'description': 'Broken', 'count_open': 1}))
+        self.assertEqual((status, put), (200, {'name': 'bug', 'color': '#aabbcc', 'description': 'Broken', 'count_open': 1,
+                                               'can_edit': True}))
         detail = self.call(self.handlers.get, self.anon, n='1')[0]
         self.assertEqual(detail['label_colors'], {'Bug': '#aabbcc', 'ui': default_label_color('ui')})
         item = self.call(self.handlers.list, self.anon)[0]['items'][0]

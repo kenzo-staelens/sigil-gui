@@ -37,7 +37,7 @@ function commandInspector(draft, schema, key, actions, reveal) {
       'The root command\'s name is this sigil\'s identity: renaming it renames the sigil in the repository on save. Other sigils that depend on the old name must be updated.'),
     renderForm({
       fields: schema.command.filter((f) => ESSENTIAL_COMMAND_KEYS.includes(f.key)), data: def, ctx,
-      extras: false, mono: ['name'], onChange: () => notify('content'),
+      extras: false, onChange: () => notify('content'),
     }),
     h('h3', {}, 'Arguments'),
     new ArgsEditor({ items: args, schema, ctx, onChange: notify, reveal }).element,
@@ -58,8 +58,8 @@ export function renderInspector(draft, schema, selection, actions, reveal) {
 }
 
 export const confirmDeletion = (draft, key) => {
-  const count = draft.subtreeKeys(key).length;
+  const subs = draft.subtreeKeys(key).length - 1;
   return confirmDialog(
-    count > 1 ? `Delete "${draft.nameOf(key)}" and its ${count - 1} subcommand(s)?` : `Delete "${draft.nameOf(key)}"?`,
+    subs > 0 ? `Delete "${draft.nameOf(key)}" and its ${subs} subcommand${subs === 1 ? '' : 's'}?` : `Delete "${draft.nameOf(key)}"?`,
     { title: 'Delete command', confirmLabel: 'Delete', danger: true });
 };

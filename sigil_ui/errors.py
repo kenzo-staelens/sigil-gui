@@ -15,8 +15,20 @@ def conflict(message: str) -> AppError:
     return AppError(409, message)
 
 
+def bad_request(message: str) -> AppError:
+    return AppError(400, message)
+
+
 def invalid(message: str) -> AppError:
     return AppError(422, message)
+
+
+def too_many(message: str) -> AppError:
+    return AppError(429, message)
+
+
+def too_large(message: str) -> AppError:
+    return AppError(413, message)
 
 
 def unauthorized(message: str = 'sign in to continue') -> AppError:

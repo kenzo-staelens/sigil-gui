@@ -8,9 +8,10 @@ from sigil_ui.auth import policy
 from sigil_ui.auth.access import AccessControl
 from sigil_ui.auth.models import SigilMeta
 from sigil_ui.auth.store import AuthStore
-from sigil_ui.errors import invalid, not_found, unauthorized
-from sigil_ui.web.handlers.sigil_handlers import DEFAULT_PER_PAGE, MAX_PER_PAGE, _int
+from sigil_ui.errors import invalid
+from sigil_ui.web.guards import require_store, session_only
 from sigil_ui.web.http import Request, Response, json_response
+from sigil_ui.web.params import DEFAULT_PER_PAGE, page_params
 from sigil_ui.web.router import Handler
 
 
@@ -20,32 +21,28 @@ class NotificationHandlers:
 
     @property
     def store(self) -> AuthStore:
-        if self.access.store is None:
-            raise not_found('notifications')
-        return self.access.store
-
-    def _run_guarded(self, handler: Handler, request: Request) -> Response:
-        _ = self.store
-        if request.principal.session is None:  # access tokens and basic auth are not enough here
-            raise unauthorized()
-        return handler(request)
+        return require_store(self.access, 'notifications')
 
     def _guard(self, handler: Handler) -> Handler:
-        return lambda request: self._run_guarded(handler, request)
+        guarded = session_only(handler)
+
+        def run(request: Request) -> Response:
+            _ = self.store  # accounts off: 404 before the session check
+            return guarded(request)
+        return run
 
     def _visible(self, request: Request) -> list[str]:
         who = request.principal
-        metas = self.store.all_meta()
-        return [s for s in self.store.notified_sigils(who.name)
-                if policy.can_view(who, metas.get(s) or SigilMeta.unmanaged(s))]
+        names = self.store.notified_sigils(who.name)
+        metas = self.store.metas(names)
+        return [s for s in names if policy.can_view(who, metas.get(s) or SigilMeta.unmanaged(s))]
 
     def list(self, request: Request) -> Response:
         q = request.query
         who = request.principal
         visible = self._visible(request)
-        found = self.store.notification_page(
-            who.name, visible, q.get('unread', '') in ('1', 'true'),
-            max(_int(q.get('page'), 1), 1), min(max(_int(q.get('per_page'), DEFAULT_PER_PAGE), 1), MAX_PER_PAGE))
+        page, per_page = page_params(q, DEFAULT_PER_PAGE)
+        found = self.store.notification_page(who.name, visible, q.get('unread', '') in ('1', 'true'), page, per_page)
         return json_response({**found, 'unread': self.store.unread_count(who.name, visible)})
 
     def count(self, request: Request) -> Response:

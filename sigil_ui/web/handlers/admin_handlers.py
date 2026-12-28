@@ -1,8 +1,10 @@
 """Account administration for site admins (teams live in team_handlers)."""
 
 from sigil_ui.auth.access import AccessControl
-from sigil_ui.auth.service import AuthService, check_username
+from sigil_ui.auth.passwords import hash_password
+from sigil_ui.auth.service import AuthService, check_password, check_username
 from sigil_ui.errors import forbidden, invalid
+from sigil_ui.web.guards import require_store
 from sigil_ui.web.http import Request, Response, json_response
 
 
@@ -15,9 +17,7 @@ class AdminHandlers:
         self.access.require_signed_in(request.principal)
         if not request.principal.is_admin:
             raise forbidden('administrators only')
-        if self.auth.store is None:
-            raise invalid('sign-in is not enabled on this server')
-        return self.auth.store
+        return require_store(self.auth)
 
     def users(self, request: Request) -> Response:
         store = self._admin_only(request)
@@ -36,9 +36,8 @@ class AdminHandlers:
         demoting = body.get('role') == 'user' or body.get('disabled') is True
         if name == request.principal.name and demoting:
             raise invalid('you cannot demote or disable your own account')
-        if body.get('password'):
-            self.auth.set_password(name, str(body['password']))
-        store.update_user(name, role=body.get('role'), disabled=body.get('disabled'))
+        password = hash_password(check_password(str(body['password']))) if body.get('password') else None
+        store.update_user(name, password_hash=password, role=body.get('role'), disabled=body.get('disabled'))
         return json_response({'ok': True})
 
     def delete_user(self, request: Request) -> Response:

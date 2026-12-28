@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from sigil_ui.auth.models import Principal
+from sigil_ui.auth.service import SESSION_COOKIE
 from sigil_ui.errors import invalid
 
 
@@ -44,3 +45,10 @@ def text_response(text: str, content_type: str = 'text/plain; charset=utf-8') ->
 def cookie_header(name: str, value: str, *, max_age: int, secure: bool, same_site: str = 'Strict') -> str:
     parts = [f'{name}={value}', 'Path=/', f'Max-Age={max_age}', 'HttpOnly', f'SameSite={same_site}']
     return '; '.join([*parts, 'Secure'] if secure else parts)
+
+
+def signed_out_response(request: Request) -> Response:
+    """Answers ok and clears the session cookie."""
+    response = json_response({'ok': True})
+    response.headers['Set-Cookie'] = cookie_header(SESSION_COOKIE, '', max_age=0, secure=request.secure)
+    return response

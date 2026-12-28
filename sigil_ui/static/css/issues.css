@@ -1,4 +1,4 @@
-/* Issues (tab panel, global page, detail), notifications, the navbar bell. Tokens only; --done may be missing for a moment (fallback). */
+/* Issues (tab panel, global page, detail), notifications, the navbar bell. Tokens only. */
 .issues-panel { width: 100%; max-width: 960px; margin: 0 auto; padding: 24px; }
 .issue-intro { margin-bottom: 12px; }
 .issue-number { font-family: var(--mono); font-size: .9em; }
@@ -18,7 +18,7 @@
 .issue-toggle:hover { background: var(--surface-3); color: var(--text); }
 .issue-toggle[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .issue-toggle-open .icon { color: var(--ok); }
-.issue-toggle-closed .icon { color: var(--done, #a371f7); }
+.issue-toggle-closed .icon { color: var(--done); }
 .issue-toggle-count { font-weight: 400; color: var(--muted); }
 .issue-toggle[aria-pressed="true"] .issue-toggle-count { color: var(--text); }
 .issue-list-wrap .result-count { margin: 8px 0 0; }
@@ -30,7 +30,7 @@
 .issue-row:hover { background: var(--surface-2); }
 .issue-state-icon { flex: none; display: inline-flex; }
 .issue-state-icon.issue-state-open { color: var(--ok); }
-.issue-state-icon.issue-state-closed { color: var(--done, #a371f7); }
+.issue-state-icon.issue-state-closed { color: var(--done); }
 .issue-row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .issue-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .issue-title { font-weight: 600; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
@@ -56,8 +56,8 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .menu-note { margin: 0; padding: 6px 10px; font-size: 12px; }
 
 /* detail */
-/* two columns: main (title, comments, composer) and a sticky sidebar (assignees, labels, delete); one column under 900px */
-.issue-detail { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "back side" "head side" "thread side" "composer side";
+/* two columns: main (title, comments, composer) and a sticky sidebar (assignees, labels); Delete issue sits under the sidebar; one column under 900px */
+.issue-detail { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "back side" "head side" "thread side" "composer side" ". danger";
   column-gap: 24px; row-gap: 16px; align-items: start; }
 .issue-back { grid-area: back; margin: 0; }
 .issue-back .btn-quiet { height: auto; padding: 0; background: none; border: 0; color: var(--muted); }
@@ -65,27 +65,28 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .issue-head { grid-area: head; }
 .issue-thread { grid-area: thread; }
 .issue-composer-slot { grid-area: composer; }
-.issue-side { grid-area: side; position: sticky; top: 16px; display: grid; gap: 0; padding-left: 16px; border-left: 1px solid var(--border); }
-.issue-side-section + .issue-side-section, .issue-side-danger { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; }
+/* no overflow here: the label and assignee menus are absolute and must not be clipped by the sidebar */
+.issue-side { grid-area: side; position: sticky; top: 16px; display: grid; gap: 16px; min-width: 0; }
 .issue-side-section { display: grid; gap: 8px; min-width: 0; }
-.issue-side-head { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
-.issue-side .issue-labels, .issue-side .issue-assignees-row { margin-top: 0; }
-.issue-side .assign-picker { display: flex; width: 100%; }
-.issue-side .assign-picker input { width: 100%; }
-.issue-side-danger { display: flex; }
+.issue-side-section + .issue-side-section { border-top: 1px solid var(--border); padding-top: 16px; }
+.issue-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.issue-side-head h3 { font-size: 12px; font-weight: 600; color: var(--muted); }
+.issue-side-head .btn-quiet { height: 24px; padding: 0 4px; color: var(--muted); }
+.issue-side-head .btn-quiet:hover { color: var(--text); }
+.issue-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.issue-people li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.issue-person-name { min-width: 0; overflow-wrap: anywhere; }
+.issue-people .btn-icon { margin-left: auto; height: 24px; padding: 0 4px; }
+.issue-assign-edit { display: grid; gap: 8px; min-width: 0; }
+.issue-side-danger { grid-area: danger; display: flex; }
+.issue-side-danger:empty { display: none; }
 .issue-side-danger .btn-quiet { padding-left: 0; }
 .issue-titlebar { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .issue-titlebar h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
-.issue-meta, .issue-labels, .issue-assignees-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-.assignee-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 6px; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--surface-2); font-size: 12px; line-height: 22px; }
-.assignee-chip .btn-icon { height: 20px; padding: 0 4px; }
-.assign-picker { position: relative; display: inline-flex; }
-.assign-picker input { width: 170px; }
-.assign-suggest { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 200px; margin: 0; padding: 4px; list-style: none;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-.assign-suggest button { width: 100%; justify-content: flex-start; background: transparent; border-color: transparent; }
-.assign-suggest button:hover { background: var(--surface-3); }
+.issue-meta, .issue-labels { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.issue-meta { margin-top: 8px; }
+.assign-picker { display: block; width: 100%; }
+.assign-picker input { width: 100%; }
 .issue-thread { display: grid; gap: 16px; }
 .issue-comment { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; }
 .issue-comment-head { display: flex; align-items: center; gap: 4px; padding: 6px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border);
@@ -159,8 +160,8 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 @media (max-width: 899px) {
-  .issue-detail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "back" "head" "side" "thread" "composer"; }
-  .issue-side { position: static; padding-left: 0; border-left: 0; }
+  .issue-detail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "back" "head" "side" "thread" "composer" "danger"; }
+  .issue-side { position: static; }
 }
 
 @media (max-width: 800px) {

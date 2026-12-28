@@ -6,12 +6,12 @@ import re
 import time
 from collections.abc import Mapping
 
-from sigil_ui.errors import AppError, forbidden, invalid, unauthorized
+from sigil_ui.errors import AppError, bad_request, forbidden, invalid, too_many, unauthorized
 
-from . import policy
+from .access import AccessControl
 from .account_store import TOKEN_PREFIX, session_ref
 from .models import LOCAL, Principal, User
-from .preferences import bad_request, merged
+from .preferences import merged
 from .passwords import DUMMY_HASH, MIN_LENGTH, hash_password, verify_password
 from .store import AuthStore
 
@@ -82,7 +82,7 @@ class AuthService:
         assert self.store is not None
         recent = [t for t in self._failures.get(name, []) if t > time.time() - FAILURE_WINDOW]
         if len(recent) >= MAX_FAILURES:
-            raise AppError(429, 'too many failed attempts, try again in a few minutes')
+            raise too_many('too many failed attempts, try again in a few minutes')
         found = self.store.password_hash(name)
         valid = verify_password(password, found[1] if found else DUMMY_HASH)
         if not (found and valid and not found[0].disabled):
@@ -125,6 +125,11 @@ class AuthService:
         self.set_password(name, new, keep_session)
 
     # -- account settings ----------------------------------------------------------
+    def preferences(self, name: str) -> dict:
+        """The full preferences of ``name`` with defaults filled in. Nothing is saved."""
+        assert self.store is not None
+        return merged(self.store.preferences(name), {})
+
     def update_preferences(self, name: str, update: object) -> dict:
         assert self.store is not None
         values = merged(self.store.preferences(name), update, usable=lambda cid: self._may_use_collection(name, cid))
@@ -134,15 +139,14 @@ class AuthService:
     def _may_use_collection(self, name: str, collection_id: int) -> bool:
         """Same rule as the collection routes: the collection must be viewable and the account may put sigils in it."""
         assert self.store is not None
-        user = next((u for u in self.store.users() if u.name == name), None)
+        user = self.store.user(name)
         roles = self.store.team_roles_of(name)
         who = Principal(name, user.role if user else 'user', frozenset(roles), team_roles=roles)
-        item = next((c for c in self.store.collections(name, who.team_ids, who.is_admin) if c['id'] == collection_id), None)
-        if item is None:
+        try:
+            AccessControl(self.store).usable_collection(who, collection_id)
+        except AppError:  # not viewable (404) or not usable (403)
             return False
-        owner = item['owner']
-        roles = {m['name']: m['role'] for m in self.store.team(owner['id'])['members']} if owner['type'] == 'team' else {}
-        return policy.can_use_collection(who, owner, roles)
+        return True
 
     def create_token(self, name: str, label: object, expires_days: object = None) -> dict:
         """A new personal access token (read only, see ``_basic``). The returned dict holds the secret once."""

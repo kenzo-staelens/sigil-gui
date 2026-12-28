@@ -27,4 +27,4 @@ export function labelPill(name, colors = {}, onPick = null) {
 export const labelChips = (labels, { colors, onPick } = {}) => labels.map((name) => labelPill(name, colors, onPick));
 
 export const stateChip = (state) =>
-  h('span', { class: `chip issue-state issue-state-${state}` }, state === 'open' ? 'Open' : 'Closed');
+  h('span', { class: 'chip' }, state === 'open' ? 'Open' : 'Closed');

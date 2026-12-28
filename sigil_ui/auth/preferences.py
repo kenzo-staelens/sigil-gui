@@ -2,16 +2,13 @@
 
 from collections.abc import Callable
 
-from sigil_ui.errors import AppError
+from sigil_ui.errors import bad_request  # noqa: F401 (re-exported: importers use it from here)
+from sigil_ui.web.params import is_id
 
 from .models import VISIBILITIES
 
 THEMES = ('dark', 'light', 'paper', 'midnight', 'cobalt', 'crimson')  # = [data-theme] in static/css/themes.css
 DEFAULTS = {'theme': '', 'default_visibility': 'private', 'default_collection_id': '', 'show_arguments': False}
-
-
-def bad_request(message: str) -> AppError:
-    return AppError(400, message)
 
 
 def _theme(value) -> str:
@@ -29,7 +26,7 @@ def _visibility(value) -> str:
 def _collection_id(value) -> int | str:
     if value in ('', None):
         return ''
-    if isinstance(value, bool) or not isinstance(value, int):
+    if not is_id(value):
         raise bad_request('default_collection_id must be a collection id or empty')
     return value
 

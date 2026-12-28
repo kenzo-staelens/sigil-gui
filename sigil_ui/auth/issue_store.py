@@ -104,6 +104,20 @@ def _where(query: IssueQuery) -> tuple[str, list]:
     return ' and '.join(clauses) or '1 = 1', params
 
 
+def _unassign(db: sqlite3.Connection, user: str) -> None:
+    """Drop ``user`` from the assignees of every issue (called when the account is deleted)."""
+    db.execute('update issues set assignees = (select json_group_array(value) from json_each(assignees) where value != ?) '
+               'where exists (select 1 from json_each(assignees) where value = ?)', (user, user))
+
+
+def _counts(db: sqlite3.Connection, where: str, params: tuple) -> dict[str, int]:
+    """Issue count per state (``where`` filters the issues, alias ``i``)."""
+    counts = {'open': 0, 'closed': 0}
+    for row in db.execute(f'select i.state, count(*) as n from issues i where {where} group by i.state', params):  # noqa: S608
+        counts[row['state']] = row['n']
+    return counts
+
+
 def _relabel(db: sqlite3.Connection, sigil: str, old: str, new: str | None) -> None:
     """Replace label ``old`` (case-insensitive) by ``new`` on every issue of ``sigil``; ``new`` None drops it."""
     rows = db.execute('select number, labels from issues i where sigil = ? and '
@@ -143,9 +157,7 @@ class IssueStoreMixin:
             order, order_params = f"(i.title like ? escape '\\') desc, {order}", [_like(query.text)]
         state_sql, state_params = ('and i.state = ?', [query.state]) if query.state else ('', [])
         with self._db() as db:
-            counts = {'open': 0, 'closed': 0}
-            for row in db.execute(f'select i.state, count(*) as n from issues i where {where} group by i.state', params):
-                counts[row['state']] = row['n']
+            counts = _counts(db, where, tuple(params))
             total = counts[query.state] if query.state else counts['open'] + counts['closed']
             pages = max(1, -(-total // query.per_page))
             page = min(max(query.page, 1), pages)
@@ -156,11 +168,8 @@ class IssueStoreMixin:
         return {'items': [_row(r) for r in rows], 'total': total, 'pages': pages, 'page': page, 'counts': counts}
 
     def state_counts(self, sigil: str) -> dict[str, int]:
-        counts = {'open': 0, 'closed': 0}
         with self._db() as db:
-            for row in db.execute('select state, count(*) as n from issues where sigil = ? group by state', (sigil,)):
-                counts[row['state']] = row['n']
-        return counts
+            return _counts(db, 'i.sigil = ?', (sigil,))
 
     def issue(self, sigil: str, number: int) -> dict | None:
         """One issue with its ``comments`` list (oldest first), or None."""
@@ -174,10 +183,10 @@ class IssueStoreMixin:
 
     def issue_counts(self, sigils: list[str]) -> dict[str, int]:
         """Open issue count per sigil (sigils without open issues are 0)."""
-        wanted = set(sigils)
         with self._db() as db:
-            rows = db.execute("select sigil, count(*) as n from issues where state = 'open' group by sigil").fetchall()
-        counts = {r['sigil']: r['n'] for r in rows if r['sigil'] in wanted}
+            rows = db.execute("select sigil, count(*) as n from issues where state = 'open' "
+                              'and sigil in (select value from json_each(?)) group by sigil', (json.dumps(sigils),)).fetchall()
+        counts = {r['sigil']: r['n'] for r in rows}
         return {name: counts.get(name, 0) for name in sigils}
 
     def issue_participants(self, sigil: str) -> set[str]:

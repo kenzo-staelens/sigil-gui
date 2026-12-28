@@ -1,7 +1,8 @@
 import { api } from '../api.js';
 import { avatar } from '../components/avatar.js';
 import { confirmDialog, formDialog } from '../components/dialog.js';
-import { findForm, pager, plural } from '../components/find-form.js';
+import { findForm, pager } from '../components/find-form.js';
+import { plural } from '../components/format.js';
 import { attempt, membersPanel } from '../components/team-members.js';
 import { collectionsPanel, sigilsPanel } from '../components/team-sigils.js';
 import { toast, toastError } from '../components/toast.js';
@@ -19,12 +20,18 @@ const roleLabel = (team) => team.my_role ?? 'site admin';
 // The router remounts the page on every #/teams/:id change; keeping the list query here stops a click from resetting it.
 const listState = { q: '', page: 1 };
 
-/** A team that still owns sigils answers 409 {sigils}: ask for the user who takes them over, then delete with transfer_to. */
+/** A team that still owns sigils answers 409 {sigils}: ask for the user who takes them over, then delete with transfer_to.
+ * A refused name (unknown user) reopens the dialog with the name still typed, until it works or the user cancels. */
 async function handOverAndDelete(team, sigils, afterDelete) {
-  const answer = await formDialog({ title: 'Hand over sigils', submitLabel: 'Hand over and delete',
-    fields: [{ key: 'user', label: 'Username', validate: (v) => (v.trim() ? '' : 'Required'),
-      hint: `"${team.name}" owns ${plural(sigils, 'sigil')}. Each moves to this user and keeps its visibility.` }] });
-  if (answer && await attempt(() => api.teams.remove(team.id, answer.user), 'Team deleted')) afterDelete();
+  let user = '';
+  for (;;) {
+    const answer = await formDialog({ title: 'Hand over sigils', submitLabel: 'Hand over and delete',
+      fields: [{ key: 'user', label: 'Username', value: user, validate: (v) => (v.trim() ? '' : 'Required'),
+        hint: `"${team.name}" owns ${plural(sigils, 'sigil')}. Each moves to this user and keeps its visibility.` }] });
+    if (!answer) return;
+    user = answer.user;
+    if (await attempt(() => api.teams.remove(team.id, user), 'Team deleted')) return afterDelete();
+  }
 }
 
 function teamDetail(team, memberState, reload, afterDelete) {
@@ -33,7 +40,7 @@ function teamDetail(team, memberState, reload, afterDelete) {
     if (answer && await attempt(() => api.teams.rename(team.id, answer.name), 'Team renamed')) reload();
   };
   const remove = async () => {
-    if (!await confirmDialog(`Delete the team "${team.name}"? Legacy sigils shared only with it become private.`, { confirmLabel: 'Delete', danger: true })) return;
+    if (!await confirmDialog(`Delete the team "${team.name}"? This cannot be undone.`, { confirmLabel: 'Delete', danger: true })) return;
     try {
       await api.teams.remove(team.id);
       toast('Team deleted', 'success');

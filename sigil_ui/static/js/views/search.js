@@ -1,12 +1,13 @@
 import { api } from '../api.js';
 import { avatar } from '../components/avatar.js';
-import { plural } from '../components/find-form.js';
+import { pager } from '../components/find-form.js';
+import { plural } from '../components/format.js';
 import { collectionFilter, renderCollections } from '../components/collection-tree.js';
+import { PER_PAGE, UNCOLLECTED, row } from '../components/sigil-row.js';
 import { toastError } from '../components/toast.js';
 import { h, setChildren } from '../dom.js';
 import { navigate } from '../router.js';
 import { session } from '../session.js';
-import { PER_PAGE, UNCOLLECTED, count, pager, row } from './repository.js';
 
 /* EXTENSION POINT: result types. The "Type" group in the rail is built from this list.
    To add Teams: push { id: 'teams', label: 'Teams', run, render } where
@@ -15,10 +16,10 @@ import { PER_PAGE, UNCOLLECTED, count, pager, row } from './repository.js';
      render(item, ctx) -> <li> ; ctx = { reload, pickCollection }
    and, if the type has no scopes/collections, set `scoped: false` so those rail groups are hidden for it. */
 const RESULT_TYPES = [
-  { id: 'sigils', label: 'Sigils', noun: 'sigil', scoped: true,
+  { id: 'sigils', label: 'Sigils', noun: 'sigil', nouns: 'sigils', scoped: true,
     run: (state, size = PER_PAGE) => api.search({ ...state, per_page: size }),
     render: (item, ctx) => row(item, ctx) },
-  { id: 'teams', label: 'Teams', noun: 'team', scoped: false,
+  { id: 'teams', label: 'Teams', noun: 'team', nouns: 'teams', scoped: false,
     available: () => session.enabled && !!session.user,
     run: async ({ q, page }, size = PER_PAGE) => ({ ...(await api.teams.search({ q, page, per_page: size })), collections: [] }),
     prompt: teamsPrompt,
@@ -101,12 +102,12 @@ function sigilsPrompt() {
 function noResults(state) {
   if (!state.type.scoped) {
     return h('li', { class: 'empty' },
-      h('strong', {}, `No ${state.type.noun}s match “${state.q}”.`),
+      h('strong', {}, `No ${state.type.nouns} match “${state.q}”.`),
       h('a', { class: 'btn', href: hashFor(state, { type: RESULT_TYPES[0] }) }, `Search sigils for “${state.q}”`));
   }
   const filtered = state.collection || state.cq || state.scope !== defaultScope();
   return h('li', { class: 'empty' },
-    h('strong', {}, `No ${state.type.noun}s match “${state.q}”.`),
+    h('strong', {}, `No ${state.type.nouns} match “${state.q}”.`),
     filtered && h('a', { class: 'btn', href: hashFor(state, { scope: defaultScope(), collection: '', cq: '' }) }, 'Clear filters'));
 }
 
@@ -137,7 +138,7 @@ export async function mount(container, params) {
       const data = await state.type.run({ scope: state.scope, q: state.q, collection: state.collection, cq: state.cq, page: state.page });
       if (mine !== ticket) return;
       const page = Math.min(state.page, data.pages);
-      lede.textContent = `${count(data.total, 'result')} for “${state.q}”`;
+      lede.textContent = `${plural(data.total, 'result')} for “${state.q}”`;
       const totals = await totalsFor(state, data.total);
       if (mine !== ticket) return;
       layout.classList.remove('no-rail');

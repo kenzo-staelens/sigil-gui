@@ -49,3 +49,8 @@
 .account { display: flex; align-items: center; gap: 6px; }
 .account .chip { margin-left: 6px; }
 .groups { display: grid; gap: 28px; }
+/* "?" shortcut list (components/shortcuts.js) */
+.shortcut-list { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; margin: 0; }
+.shortcut-list dt { display: flex; gap: 4px; }
+.shortcut-list dd { margin: 0; }
+.shortcut-list kbd { font: 12px/18px var(--mono); padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--text); background: var(--surface-2); }

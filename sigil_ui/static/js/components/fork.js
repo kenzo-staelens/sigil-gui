@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { cancelButton, open } from './dialog.js';
+import { cancelButton, dialogShell, open } from './dialog.js';
 import { ownerAndCollection } from './owner-field.js';
 import { toast, toastError } from './toast.js';
 import { h } from '../dom.js';
@@ -12,11 +12,11 @@ export async function forkSigil(name, collection = null) {
   const nameInput = h('input', { id: 'fork-name', type: 'text', value: `${name}_fork`, autocomplete: 'off' });
   const error = h('div', { class: 'error' });
   const target = await ownerAndCollection({ idPrefix: 'fork', current: collection, collectionId: collection?.id ?? null });
-  const form = h('form', { method: 'dialog' }, h('h2', {}, `Fork "${name}"`),
-    h('div', { class: 'field' }, h('label', { for: 'fork-name' }, 'Name of the copy'), nameInput, error),
-    target.element,
-    h('div', { class: 'dialog-actions' }, cancelButton(),
-      h('button', { value: 'ok', class: 'btn-primary' }, 'Fork')));
+  const { dialog, form } = dialogShell({
+    title: `Fork "${name}"`,
+    body: [h('div', { class: 'field' }, h('label', { for: 'fork-name' }, 'Name of the copy'), nameInput, error), target.element],
+    actions: [cancelButton(), h('button', { value: 'ok', class: 'btn-primary' }, 'Fork')],
+  });
   form.addEventListener('submit', (event) => {
     if (event.submitter?.value !== 'ok') return;
     if (!NAME_RE.test(nameInput.value.trim())) error.textContent = 'Letters, digits, _ - .';
@@ -24,7 +24,6 @@ export async function forkSigil(name, collection = null) {
     else return;
     event.preventDefault();
   });
-  const dialog = h('dialog', {}, form);
   queueMicrotask(() => nameInput.select());
   if ((await open(dialog)) !== 'ok') return;
   const { collectionId, ownerTeam } = target.pick();

@@ -8,7 +8,8 @@ textarea.code { font-family: var(--mono); font-size: .88rem; tab-size: 4; white-
 /* identifiers typed in forms: names, versions, flags, dests (renderForm mono option) */
 input.mono, textarea.mono { font-family: var(--mono); font-size: 13px; }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
-.invalid { border-color: var(--danger) !important; }
+/* same specificity as the base input rules, but later in the file: no !important needed */
+input.invalid, textarea.invalid, select.invalid { border-color: var(--danger); }
 
 .form { display: grid; gap: 14px; }
 .field { display: grid; gap: 4px; }
@@ -26,6 +27,8 @@ details.advanced > .form { margin-top: 10px; }
 .list-row { display: flex; gap: 6px; align-items: center; }
 .list-row > input { flex: 1; }
 .list-row .status { font-size: 12px; white-space: nowrap; }
+.dep-ok { color: var(--ok); }
+.dep-missing { color: var(--warn); }
 .picks { display: grid; gap: 4px; }
 .picks label { display: flex; gap: 8px; align-items: center; }
 .extras-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; align-items: start; }

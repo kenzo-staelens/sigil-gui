@@ -5,7 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, { json, raw } = {}) {
+export async function request(method, url, { json, raw } = {}) {
   const init = { method, headers: {} };
   if (json !== undefined) {
     init.headers['Content-Type'] = 'application/json';
@@ -28,13 +28,19 @@ async function request(method, url, { json, raw } = {}) {
   return data;
 }
 
+/** Query string of the params that are not blank: '?a=1&b=2', or '' when none. */
+export const qs = (params) => {
+  const text = new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v !== '' && v != null)).toString();
+  return text ? `?${text}` : '';
+};
+
 const sigil = (name) => `/api/sigils/${encodeURIComponent(name)}`;
 
 export const api = {
   schema: () => request('GET', '/api/schema'),
   listSigils: () => request('GET', '/api/sigils'),
   /** One page of sigils: {scope, q, collection, page, per_page} -> {items, total, pages, collections}. */
-  search: (params) => request('GET', `/api/search?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))}`),
+  search: (params) => request('GET', `/api/search${qs(params)}`),
   users: (q) => request('GET', `/api/users?q=${encodeURIComponent(q)}`),
   graph: () => request('GET', '/api/graph'),
   getSigil: (name) => request('GET', sigil(name)),
@@ -64,9 +70,9 @@ export const api = {
   teams: {
     mine: () => request('GET', '/api/teams'),
     /** One page of the viewer's teams (all teams for a site admin): {q, page, per_page} -> {items, total, pages, per_page}. */
-    search: (params) => request('GET', `/api/teams/search?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))}`),
+    search: (params) => request('GET', `/api/teams/search${qs(params)}`),
     get: (id) => request('GET', `/api/teams/${id}`),
-    members: (id, params) => request('GET', `/api/teams/${id}/members?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))}`),
+    members: (id, params) => request('GET', `/api/teams/${id}/members${qs(params)}`),
     create: (name) => request('POST', '/api/teams', { json: { name } }),
     rename: (id, name) => request('PUT', `/api/teams/${id}`, { json: { name } }),
     /** transferTo: username that takes over the team's sigils; the server answers 409 {error, sigils} without it when there are some. */
@@ -81,7 +87,7 @@ export const api = {
   setCollection: (name, collectionId) => request('PUT', `${sigil(name)}/collection`, { json: { collection_id: collectionId ?? null } }),
   collections: {
     /** {q, limit} -> {items, total}; items carry can_manage / can_use. */
-    list: (params) => request('GET', `/api/collections?${new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))}`),
+    list: (params) => request('GET', `/api/collections${qs(params)}`),
     get: (id) => request('GET', `/api/collections/${id}`),
     create: (body) => request('POST', '/api/collections', { json: body }),
     patch: (id, changes) => request('PATCH', `/api/collections/${id}`, { json: changes }),

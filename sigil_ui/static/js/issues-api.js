@@ -1,27 +1,5 @@
-import { ApiError } from './api.js';
+import { qs, request } from './api.js';
 
-// api.js does not export its request helper, so this is a copy of the same contract ({error} bodies -> ApiError).
-async function request(method, url, json) {
-  const init = { method, headers: {} };
-  if (json !== undefined) {
-    init.headers['Content-Type'] = 'application/json';
-    init.body = JSON.stringify(json);
-  }
-  let response;
-  try {
-    response = await fetch(url, init);
-  } catch {
-    throw new ApiError(0, 'Cannot reach the server. Is it still running?');
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(response.status, data.error ?? response.statusText);
-  return data;
-}
-
-const query = (params) => {
-  const text = new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v !== '' && v != null)).toString();
-  return text ? `?${text}` : '';
-};
 const root = (sigil) => `/api/sigils/${encodeURIComponent(sigil)}`;
 const base = (sigil) => `${root(sigil)}/issues`;
 const one = (sigil, number) => `${base(sigil)}/${number}`;
@@ -29,33 +7,33 @@ const label = (sigil, name) => `${root(sigil)}/labels/${encodeURIComponent(name)
 
 export const issuesApi = {
   /** {state, q, label, assignee, page, per_page} -> {items, total, pages, page, per_page, counts:{open, closed}} */
-  list: (sigil, params) => request('GET', base(sigil) + query(params)),
+  list: (sigil, params) => request('GET', base(sigil) + qs(params)),
   counts: (sigil) => request('GET', `${base(sigil)}/count`),
   get: (sigil, number) => request('GET', one(sigil, number)),
-  create: (sigil, { title, body, labels }) => request('POST', base(sigil), { title, body, labels }),
+  create: (sigil, { title, body, labels }) => request('POST', base(sigil), { json: { title, body, labels } }),
   /** Any of {title, body, labels, assignees, state}. */
-  update: (sigil, number, changes) => request('PATCH', one(sigil, number), changes),
+  update: (sigil, number, changes) => request('PATCH', one(sigil, number), { json: changes }),
   remove: (sigil, number) => request('DELETE', one(sigil, number)),
-  comment: (sigil, number, body) => request('POST', `${one(sigil, number)}/comments`, { body }),
-  editComment: (sigil, number, id, body) => request('PATCH', `${one(sigil, number)}/comments/${id}`, { body }),
+  comment: (sigil, number, body) => request('POST', `${one(sigil, number)}/comments`, { json: { body } }),
+  editComment: (sigil, number, id, body) => request('PATCH', `${one(sigil, number)}/comments/${id}`, { json: { body } }),
   deleteComment: (sigil, number, id) => request('DELETE', `${one(sigil, number)}/comments/${id}`),
   /** {scope: all-visible|mine, q, state, label, assignee, page, per_page}; items carry `sigil`. */
-  all: (params) => request('GET', `/api/issues${query(params)}`),
+  all: (params) => request('GET', `/api/issues${qs(params)}`),
   /** Usernames who can view the sigil and match q (at most 10). */
-  assignable: (sigil, q) => request('GET', `${root(sigil)}/assignable${query({ q })}`),
-  /** Label catalogue: [{name, color, description, count_open}]. */
+  assignable: (sigil, q) => request('GET', `${root(sigil)}/assignable${qs({ q })}`),
+  /** Label catalogue: [{name, color, description, count_open, can_edit}]; can_edit is per row. */
   labels: (sigil) => request('GET', `${root(sigil)}/labels`),
-  saveLabel: (sigil, name, changes) => request('PUT', label(sigil, name), changes), // {color?, description?}
-  renameLabel: (sigil, name, to) => request('PATCH', label(sigil, name), { name: to }),
+  saveLabel: (sigil, name, changes) => request('PUT', label(sigil, name), { json: changes }), // {color?, description?}
+  renameLabel: (sigil, name, to) => request('PATCH', label(sigil, name), { json: { name: to } }),
   deleteLabel: (sigil, name) => request('DELETE', label(sigil, name)),
 };
 
 export const notificationsApi = {
   /** {unread: 1, page, per_page} -> {items, total, pages, page, per_page, unread} */
-  list: (params) => request('GET', `/api/notifications${query(params)}`),
+  list: (params) => request('GET', `/api/notifications${qs(params)}`),
   count: () => request('GET', '/api/notifications/count'),
-  markRead: (ids) => request('POST', '/api/notifications/read', { ids }),
-  markAll: () => request('POST', '/api/notifications/read', { all: true }),
+  markRead: (ids) => request('POST', '/api/notifications/read', { json: { ids } }),
+  markAll: () => request('POST', '/api/notifications/read', { json: { all: true } }),
 };
 
 export const LIMITS = { title: 200, body: 20000, comment: 10000, labels: 5, label: 30, assignees: 5, description: 100 };

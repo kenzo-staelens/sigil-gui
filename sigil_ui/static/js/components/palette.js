@@ -1,4 +1,4 @@
-import { h } from '../dom.js';
+import { h, setChildren } from '../dom.js';
 import { open } from './dialog.js';
 
 const MAX_RESULTS = 50;
@@ -25,12 +25,12 @@ export async function pickFromPalette(entries, { placeholder = 'Search…' } = {
     const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
     shown = indexed.filter((e) => matches(e, words)).slice(0, MAX_RESULTS);
     active = Math.min(active, Math.max(shown.length - 1, 0));
-    list.replaceChildren(...(shown.length ? shown.map((entry, i) => h('li', {
+    setChildren(list, shown.length ? shown.map((entry, i) => h('li', {
       role: 'option', 'aria-selected': String(i === active),
       onmousedown: (e) => { e.preventDefault(); pick(entry); },
     }, h('span', { class: 'palette-label' }, entry.label), entry.badge && h('span', { class: 'chip' }, entry.badge),
     entry.detail && h('small', { class: 'muted' }, entry.detail)))
-      : [h('li', { class: 'muted palette-empty' }, 'Nothing found.')]));
+      : h('li', { class: 'muted palette-empty' }, 'Nothing found.'));
     list.children[active]?.scrollIntoView?.({ block: 'nearest' });
   }
   function pick(entry) { chosen = entry; dialog.close('ok'); }

@@ -2,12 +2,12 @@ import { h, setChildren } from '../dom.js';
 import { describeError, issueHref } from '../issues-api.js';
 import { avatar } from './avatar.js';
 import { findForm, pager } from './find-form.js';
+import { plural, when } from './format.js';
 import { icon } from './icons.js';
 import { labelChips } from './issue-labels.js';
 import { dropdown, menuItem, menuSeparator } from './menu.js';
-import { plural, timeAgo } from './session-list.js';
 
-export const when = (iso) => h('time', { datetime: iso, title: new Date(iso).toLocaleString() }, timeAgo(iso));
+export { when };
 
 /** One row, one line of title plus one muted meta line. The state icon is the only state signal (no pill). */
 function issueRow(item, { showSigil, onOpen, onLabel }) {
@@ -37,7 +37,8 @@ function issueRow(item, { showSigil, onOpen, onLabel }) {
  * Paged, searchable list of issues. `load(params)` returns the API page.
  *   state: {state:'open'|'closed', q, label, assignee, page}; onChange(state) lets the host mirror it in the URL.
  *   labelSource(): resolves the sigil's label catalogue [{name, count_open}]; omit it for a cross-sigil list.
- *   onManageLabels(): adds "Manage labels…" to the label menu. reloadLabels() drops the cached catalogue.
+ *   onManageLabels(): adds "Manage labels…" to the label menu when a catalogue row says can_edit (list rows carry no
+ *   permissions, so an empty catalogue shows no item). reloadLabels() drops the cached catalogue.
  *   assigneeFilter: false hides the assignee menu; signedIn enables "Assigned to me".
  *   leading: an element placed before the state toggle (the global page's scope toggle).
  * Search is explicit (design doc 5.3): the box submits on Enter / Find.
@@ -76,7 +77,7 @@ export function issueList({ load, state, showSigil = false, onOpen, onChange = (
       menuItem('All labels', null, { onclick: () => setLabel('') }),
       labelCache.length ? [menuSeparator(), labelCache.map((l) => menuItem(l.name, `${l.count_open} open`, { onclick: () => setLabel(l.name) }))]
         : h('p', { class: 'muted menu-note' }, 'No labels yet.'),
-      onManageLabels && [menuSeparator(), menuItem('Manage labels…', null, { onclick: onManageLabels })],
+      onManageLabels && labelCache.some((l) => l.can_edit) && [menuSeparator(), menuItem('Manage labels…', null, { onclick: onManageLabels })],
     ]);
   });
 

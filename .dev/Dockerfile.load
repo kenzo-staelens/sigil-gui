@@ -1,0 +1,15 @@
+# sigil-ui server for the load test. Build args: PYTHON_VERSION (default 3.11); SIGIL_REF (git ref of the sigil repo, empty = default branch).
+ARG PYTHON_VERSION=3.11
+FROM python:${PYTHON_VERSION}-slim
+
+ARG SIGIL_REF=
+# sigil-cli>=1.8.0 is not on PyPI yet, so it is installed from the GitHub repo first.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir "sigil-cli @ git+https://github.com/kenzo-staelens/sigil${SIGIL_REF:+@$SIGIL_REF}"
+
+WORKDIR /app
+COPY . .
+
+CMD ["python3", "-m", "sigil_ui"]

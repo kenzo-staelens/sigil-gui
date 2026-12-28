@@ -1,0 +1,9 @@
+# Build context is the repository root.
+.git
+.deps/
+.deps-*/
+data/
+__pycache__/
+*.pyc
+*.sqlite
+*.sqlite-journal

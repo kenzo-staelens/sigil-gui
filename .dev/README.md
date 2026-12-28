@@ -39,6 +39,20 @@ these instead of a root `.dockerignore`, so the repository root stays untouched.
 `.git`, `__pycache__/` and `*.sqlite` out of the build context. The docs ignore file excludes everything except
 `docs/requirements.txt`.
 
+## Load test
+
+`scripts/loadtest.sh` runs `loadtests/locustfile.py` against a throwaway sigil-ui server from `compose.load.yml`. The
+server uses `Dockerfile.load` (with its own `.dockerignore`), the same Python and `SIGIL_REF` build args as the test
+image, and a named volume for data that is removed afterwards.
+
+- `loadtest.sh` starts the locust web UI at `http://127.0.0.1:8089`. Stop it with Ctrl-C.
+- `loadtest.sh --headless USERS DURATION`, for example `--headless 10 15s`, runs without the UI. It exits non-zero if
+  locust reports any failure.
+- `LOAD_USERS` (default `4`) sets how many accounts `lt1` to `ltN` the test creates. Mentions need 2 or more.
+
+Containers and the data volume of the `sigil-ui-load` project are removed on exit, including after errors. Other
+containers are not touched.
+
 ## Notes
 
 - `sigil-cli>=1.8.0` is not on PyPI yet, so the test image installs `sigil-cli` from

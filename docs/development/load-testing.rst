@@ -10,6 +10,8 @@ Load testing
 
 ``LOAD_USER`` and ``LOAD_PASSWORD`` override the credentials.
 
+To run it in Docker instead, use ``.dev/scripts/loadtest.sh`` (``--headless 10 15s`` for a headless run).
+
 Multiple users and mentions
 ---------------------------
 

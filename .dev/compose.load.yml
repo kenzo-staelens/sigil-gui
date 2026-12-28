@@ -1,0 +1,37 @@
+# Load test: a throwaway sigil-ui server (data in a named volume) and locust. Run it with scripts/loadtest.sh.
+name: sigil-ui-load
+
+x-build: &build
+  context: ..
+  dockerfile: .dev/Dockerfile.load
+
+services:
+  server:
+    build:
+      <<: *build
+      args:
+        PYTHON_VERSION: "3.11"
+        SIGIL_REF: ${SIGIL_REF:-}
+    command: ["python3", "-m", "sigil_ui", "--host", "0.0.0.0", "--port", "8125", "--data", "/data", "--auth", "admin:change-me-please"]
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8125/api/auth/me', timeout=3)"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  locust:
+    image: locustio/locust:2.37.0
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8089:8089"  # web UI, used by the interactive mode only
+    volumes:
+      - ../loadtests:/mnt/locust:ro
+    environment:
+      LOAD_USERS: ${LOAD_USERS:-4}
+
+volumes:
+  data:

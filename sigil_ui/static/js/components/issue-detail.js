@@ -53,8 +53,8 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
   const side = h('aside', { class: 'issue-side', 'aria-label': 'Issue details' });
   const thread = h('div', { class: 'issue-thread' });
   const composerSlot = h('div', { class: 'issue-composer-slot' });
-  const dangerSlot = h('div', { class: 'issue-side-danger' }); // own grid cell: under the composer on narrow screens
-  const element = h('div', { class: 'issue-detail' }, back, head, side, thread, composerSlot, dangerSlot);
+  const dangerSlot = h('div', { class: 'issue-side-danger' }); // last item of the sidebar, under its sections
+  const element = h('div', { class: 'issue-detail' }, back, head, side, thread, composerSlot);
 
   const apply = (detail) => { data = detail; editing = null; render(); onChanged(detail); };
   const edit = (kind, id) => () => { editing = { kind, id }; render(); };
@@ -126,20 +126,26 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
     const menu = dropdown({ label: 'Edit labels', title: 'Edit labels', summaryClass: 'btn-quiet btn-icon issue-labels-edit',
       summaryContent: icon('gear', { size: 14 }), items: [list] });
     // new label: name it, add it to the catalogue (empty colour and description), then select it; the menu's close saves the issue
+    let creating = false; // Create label… closes the menu on the same click: the close must not save, createLabel does
     async function createLabel() {
-      const answer = await formDialog({ title: 'Create label', submitLabel: 'Create', fields: [{
-        key: 'name', label: 'Label name',
-        validate: (v) => (!v.trim() ? 'Give the label a name.' : v.trim().length > LIMITS.label ? `At most ${LIMITS.label} characters.` : ''),
-      }] });
-      if (!answer) return;
+      creating = true; // set before the document click closes the menu (the button's own handler runs first)
       try {
-        await issuesApi.saveLabel(sigil, answer.name, {});
-        catalogue = [...(catalogue ?? []), { name: answer.name, can_edit: true }]; // the save above proved the right
-        selected.add(answer.name);
-        refocus = 'summary.issue-labels-edit';
-        await run(() => issuesApi.update(sigil, number, { labels: [...selected].sort() }));
-      } catch (e) {
-        toastError(new Error(describeError(e)));
+        const answer = await formDialog({ title: 'Create label', submitLabel: 'Create', fields: [{
+          key: 'name', label: 'Label name',
+          validate: (v) => (!v.trim() ? 'Give the label a name.' : v.trim().length > LIMITS.label ? `At most ${LIMITS.label} characters.` : ''),
+        }] });
+        if (!answer) return;
+        try {
+          await issuesApi.saveLabel(sigil, answer.name, {});
+          catalogue = [...(catalogue ?? []), { name: answer.name, can_edit: true }]; // the save above proved the right
+          selected.add(answer.name);
+          refocus = 'summary.issue-labels-edit';
+          await run(() => issuesApi.update(sigil, number, { labels: [...selected].sort() }));
+        } catch (e) {
+          toastError(new Error(describeError(e)));
+        }
+      } finally {
+        creating = false;
       }
     }
     const paint = () => {
@@ -147,12 +153,16 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
       // creating a label needs label write rights: any catalogue row says can_edit; an empty catalogue falls back to the issue's edit right
       const canEdit = catalogue?.length ? catalogue.some((l) => l.can_edit) : data.permissions.edit;
       setChildren(list, names.length
-        ? names.map((name) => h('label', { class: 'menu-check' },
-          h('input', { type: 'checkbox', checked: selected.has(name), onchange: (event) => {
+        ? names.map((name) => {
+          const box = h('input', { type: 'checkbox', 'aria-label': name, checked: selected.has(name), onchange: (event) => {
             if (event.target.checked) selected.add(name); else selected.delete(name);
-          } }), labelPill(name, data.label_colors)))
+          } });
+          // the whole row toggles, not only the pill's own box: forward clicks on empty space ourselves
+          return h('div', { class: 'menu-check', tabindex: -1, /* focusable: a mousedown on it must not move focus out of the menu (menu.js focusin closes it) */ onclick: (event) => { if (event.target !== box) box.click(); } },
+            box, labelPill(name, data.label_colors));
+        })
         : h('p', { class: 'muted menu-note' }, 'No labels yet.'),
-      canEdit && h('button', { type: 'button', class: 'menu-item', onclick: createLabel }, icon('plus', { size: 14 }), 'Create label…'));
+      canEdit && h('button', { type: 'button', class: 'menu-item menu-item-inline', onclick: createLabel }, icon('plus', { size: 14 }), 'Create label…'));
     };
     menu.addEventListener('toggle', async () => {
       if (menu.open) {
@@ -161,6 +171,7 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
         }
         return paint();
       }
+      if (creating) return;
       const next = [...selected].sort();
       if (next.join('\n') === [...data.labels].sort().join('\n')) return;
       refocus = 'summary.issue-labels-edit'; // the menu is rebuilt by the render
@@ -268,8 +279,8 @@ export function issueDetail({ sigil, number, session, onBack, onChanged = () => 
     setChildren(head, titleBlock(),
       h('div', { class: 'issue-meta' }, stateChip(data.state),
         h('span', { class: 'muted' }, `${data.author} opened this issue `, when(data.created))));
-    setChildren(side, assigneesSection(), labelsSection());
     setChildren(dangerSlot, data.permissions.delete && small('Delete issue', removeIssue, 'btn-danger'));
+    setChildren(side, assigneesSection(), labelsSection(), dangerSlot);
     setChildren(thread, bodyBox(), data.comments.map(commentView));
     syncComposer();
     if (refocus) {

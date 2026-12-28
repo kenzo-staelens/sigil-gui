@@ -54,10 +54,11 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .menu-check { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius); cursor: pointer; }
 .menu-check:hover { background: var(--surface-3); }
 .menu-note { margin: 0; padding: 6px 10px; font-size: 12px; }
+.menu-item-inline { display: flex; align-items: center; gap: 6px; } /* .menu-item is a grid: its icon would sit above the text */
 
 /* detail */
-/* two columns: main (title, comments, composer) and a sticky sidebar (assignees, labels); Delete issue sits under the sidebar; one column under 900px */
-.issue-detail { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "back side" "head side" "thread side" "composer side" ". danger";
+/* two columns: main (title, comments, composer) and a sticky sidebar (assignees, labels, delete); one column under 900px */
+.issue-detail { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "back side" "head side" "thread side" "composer side";
   column-gap: 24px; row-gap: 16px; align-items: start; }
 .issue-back { grid-area: back; margin: 0; }
 .issue-back .btn-quiet { height: auto; padding: 0; background: none; border: 0; color: var(--muted); }
@@ -78,7 +79,7 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .issue-person-name { min-width: 0; overflow-wrap: anywhere; }
 .issue-people .btn-icon { margin-left: auto; height: 24px; padding: 0 4px; }
 .issue-assign-edit { display: grid; gap: 8px; min-width: 0; }
-.issue-side-danger { grid-area: danger; display: flex; }
+.issue-side-danger { display: flex; }
 .issue-side-danger:empty { display: none; }
 .issue-side-danger .btn-quiet { padding-left: 0; }
 .issue-titlebar { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
@@ -160,7 +161,7 @@ button.label-pill:hover { outline: 1px solid var(--accent); }
 .notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 @media (max-width: 899px) {
-  .issue-detail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "back" "head" "side" "thread" "composer" "danger"; }
+  .issue-detail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "back" "head" "side" "thread" "composer"; }
   .issue-side { position: static; }
 }
 

@@ -140,7 +140,11 @@ class SigilEditor {
     if (result === 'deleted') return navigate('#/');
     if (!result) return;
     // ponytail: the router remounts only when the hash changes, so toggle one trailing '?' or '&' (the query stays). Upgrade: a real remount call if the router exports one.
-    if (result.moved) return navigate(/[?&]$/.test(location.hash) ? location.hash.slice(0, -1) : `${location.hash}${location.hash.includes('?') ? '&' : '?'}`);
+    if (result.moved) {
+      const clean = location.hash.replace(/[?&]+$/, '');
+      addEventListener('hashchange', () => history.replaceState(null, '', clean), { once: true });
+      return navigate(clean + (/[?&]$/.test(location.hash) ? '' : location.hash.includes('?') ? '&' : '?'));
+    }
     this.collection = result.collection;
     const next = this.#titleCrumbs();
     this.titleEl.replaceWith(next);

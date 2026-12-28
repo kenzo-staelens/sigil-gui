@@ -1,0 +1,95 @@
+name: Bug Report
+description: Report a problem with sigil-ui
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to fill out this bug report! Please provide as much detail as possible.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Step-by-step instructions to reproduce the behavior.
+      placeholder: |
+        1. Run 'python3 main.py --data DIR'
+        2. Open the page and click '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: A clear description of what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant configuration
+      description: Paste the relevant parts of your sigil-ui.toml or sigil project YAML.
+      render: yaml
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server output
+      description: Paste the terminal output or traceback from the server.
+      render: text
+
+  - type: input
+    id: version
+    attributes:
+      label: sigil-ui and sigil-cli version
+      description: Run `pip show sigil-ui sigil-cli` and paste the versions.
+      placeholder: e.g. sigil-ui 0.1.0, sigil-cli 1.8.0
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: Run `python3 --version`.
+      placeholder: e.g. Python 3.12.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Firefox
+        - Chrome / Chromium
+        - Safari
+        - Edge
+        - Other / not applicable
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Add any other context, logs, or screenshots about the problem here.

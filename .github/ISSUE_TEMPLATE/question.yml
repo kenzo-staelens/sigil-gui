@@ -1,0 +1,29 @@
+name: Question / Support
+description: Ask a question about using sigil-ui
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a question about how to run or use sigil-ui? We're here to help!
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What would you like to know?
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What are you trying to accomplish? Include any relevant configuration or code snippets.
+      render: yaml
+
+  - type: input
+    id: version
+    attributes:
+      label: sigil-ui and sigil-cli version
+      description: Run `pip show sigil-ui sigil-cli` to check.

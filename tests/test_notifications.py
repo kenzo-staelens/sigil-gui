@@ -1,4 +1,4 @@
-"""Mentions and notifications. Run with:  py -m unittest discover -s tests"""
+"""Mentions and notifications. Run with:  pytest tests"""
 
 import json
 import sys

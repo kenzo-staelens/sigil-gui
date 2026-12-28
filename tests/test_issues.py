@@ -1,4 +1,4 @@
-"""Issues per sigil. Run with:  py -m unittest discover -s tests"""
+"""Issues per sigil. Run with:  pytest tests"""
 
 import json
 import sys

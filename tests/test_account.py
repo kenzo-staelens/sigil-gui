@@ -1,4 +1,4 @@
-"""Account settings: preferences, sessions, access tokens, export. Run with:  py -m unittest discover -s tests"""
+"""Account settings: preferences, sessions, access tokens, export. Run with:  pytest tests"""
 
 import base64
 import sys

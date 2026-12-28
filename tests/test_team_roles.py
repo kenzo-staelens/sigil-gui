@@ -1,6 +1,6 @@
 """Per-team read-only role ``viewer``: policy matrix, handlers, and who may hand out the roles.
 
-Run with:  python3 -B -m unittest tests.test_team_roles
+Run with:  pytest tests/test_team_roles.py
 """
 
 import json

@@ -1,6 +1,6 @@
 """Team-owned sigils: owner_team storage and migration, policy matrix, create/share/scope/fork/import, team deletion, accounts off.
 
-Run with:  python3 -B -m unittest discover -s tests
+Run with:  pytest tests
 """
 
 import json

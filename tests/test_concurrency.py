@@ -1,5 +1,5 @@
 """Store-level races: concurrent self-deletes of admins, team delete vs owner move, avatar cleanup on delete.
-Outcomes vary run to run; only the invariants are asserted. Run with:  python3 -B -m unittest discover -s tests -p test_concurrency.py
+Outcomes vary run to run; only the invariants are asserted. Run with:  pytest tests/test_concurrency.py
 """
 
 import sys

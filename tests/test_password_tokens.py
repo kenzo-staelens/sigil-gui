@@ -1,4 +1,4 @@
-"""A new password ends the account's access tokens, on self change and admin set alike. Run with:  python3 -B -m unittest tests.test_password_tokens"""
+"""A new password ends the account's access tokens, on self change and admin set alike. Run with:  pytest tests/test_password_tokens.py"""
 
 import sys
 import tempfile

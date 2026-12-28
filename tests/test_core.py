@@ -1,4 +1,4 @@
-"""Run with:  py -m unittest discover -s tests   (needs sigil + pyyaml, see main.py)"""
+"""Run with:  pytest tests   (needs sigil + pyyaml, see main.py)"""
 
 import io
 import json

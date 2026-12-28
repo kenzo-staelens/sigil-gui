@@ -1,6 +1,6 @@
 """Collections: store rules, permissions, HTTP handlers, search facets, preferences, migration, cascades, accounts off.
 
-Run with:  python3 -B -m unittest discover -s tests
+Run with:  pytest tests
 """
 
 import json

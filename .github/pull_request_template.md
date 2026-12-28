@@ -15,7 +15,7 @@ Briefly describe what this PR does and why it's needed.
 ## Testing
 
 - [ ] I have tested these changes locally
-- [ ] `python3 -B -m unittest discover -s tests` passes
+- [ ] `pytest tests` passes
 
 ## Checklist
 

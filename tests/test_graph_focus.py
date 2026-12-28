@@ -1,4 +1,4 @@
-"""Run with:  python3 -B -m unittest tests.test_graph_focus"""
+"""Run with:  pytest tests/test_graph_focus.py"""
 
 import sys
 import unittest

@@ -13,8 +13,15 @@ dependencies = ["sigil-cli>=1.8.0", "pyyaml>=6"]
 [project.scripts]
 sigil-ui = "sigil_ui.cli:main"
 
+[project.optional-dependencies]
+test = ["pytest", "pytest-xdist"]
+
 [tool.setuptools.packages.find]
 include = ["sigil_ui*"]
 
 [tool.setuptools.package-data]
 sigil_ui = ["static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-n", "auto", "-p", "no:cacheprovider"]

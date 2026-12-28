@@ -12,6 +12,6 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY . .
-RUN pip install --no-cache-dir -e .
+RUN pip install --no-cache-dir -e '.[test]'
 
-CMD ["python3", "-B", "-m", "unittest", "discover", "-s", "tests"]
+CMD ["pytest", "tests"]

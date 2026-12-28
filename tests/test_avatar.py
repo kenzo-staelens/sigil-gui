@@ -1,4 +1,4 @@
-"""Profile pictures: PNG validation, storage, routes and their guards. Run with:  py -m unittest discover -s tests"""
+"""Profile pictures: PNG validation, storage, routes and their guards. Run with:  pytest tests"""
 
 import base64
 import struct

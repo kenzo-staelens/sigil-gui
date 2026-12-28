@@ -1,4 +1,4 @@
-"""Deleting your own account. Run with:  python3 -B -m unittest tests.test_account_delete"""
+"""Deleting your own account. Run with:  pytest tests/test_account_delete.py"""
 
 import base64
 import sys

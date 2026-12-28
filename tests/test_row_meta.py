@@ -1,6 +1,6 @@
 """Rich sigil rows: the ``rich_rows`` preference and the ``updated`` / ``used_by`` summary fields.
 
-Run with:  python3 -B -m unittest discover -s tests -p test_row_meta.py
+Run with:  pytest tests/test_row_meta.py
 """
 
 import json

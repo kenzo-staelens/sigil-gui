@@ -3,7 +3,7 @@
 Covers plain http and https (a stdlib TLS pipe in front of the server, trusted with a self-signed
 cert from openssl via SSL_CERT_FILE). Skipped when openssl is not installed.
 
-Run with:  python3 -B -m unittest discover -s tests -p 'test_web_script_source_e2e.py'
+Run with:  pytest tests/test_web_script_source_e2e.py
 """
 
 import contextlib

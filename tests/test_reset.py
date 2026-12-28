@@ -1,4 +1,4 @@
-"""Admin-issued password reset links. Run with:  python3 -B -m unittest tests.test_reset"""
+"""Admin-issued password reset links. Run with:  pytest tests/test_reset.py"""
 
 import json
 import sys

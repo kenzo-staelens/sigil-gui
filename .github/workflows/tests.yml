@@ -16,5 +16,5 @@ jobs:
           allow-prereleases: true # 3.16 is still a pre-release
       # sigil-cli>=1.8.0 is not on PyPI yet, so install it from the GitHub repo first
       - run: pip install "sigil-cli @ git+https://github.com/kenzo-staelens/sigil"
-      - run: pip install -e .
-      - run: python3 -B -m unittest discover -s tests
+      - run: pip install -e '.[test]'
+      - run: pytest tests

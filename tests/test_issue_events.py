@@ -1,4 +1,4 @@
-"""Issue timeline events (state changes) and resolutions (closed as resolved). Run with:  python3 -B -m unittest discover -s tests"""
+"""Issue timeline events (state changes) and resolutions (closed as resolved). Run with:  pytest tests"""
 
 import json
 import sqlite3

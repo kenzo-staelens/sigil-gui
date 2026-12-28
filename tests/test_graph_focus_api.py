@@ -1,6 +1,6 @@
 """GET /api/graph?focus=<name>: only sigils the caller can see; unknown and unviewable focus answer the same 404.
 
-Run with:  python3 -B -m unittest discover -s tests -p test_graph_focus_api.py
+Run with:  pytest tests/test_graph_focus_api.py
 """
 
 import json

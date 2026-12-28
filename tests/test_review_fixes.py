@@ -1,6 +1,6 @@
 """Regression tests: reset ends tokens, junk tokens never hash, avatar and last-admin deletes are atomic, move_owner's team check.
 
-Run with:  python3 -B -m unittest tests.test_review_fixes
+Run with:  pytest tests/test_review_fixes.py
 """
 
 import sys

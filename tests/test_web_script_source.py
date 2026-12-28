@@ -1,4 +1,4 @@
-"""Run with:  python3 -B -m unittest tests.test_web_script_source"""
+"""Run with:  pytest tests/test_web_script_source.py"""
 
 import functools
 import importlib.util

@@ -17,12 +17,13 @@ Project layout
    sigil_ui/web/               http server, router, handlers
    sigil_ui/client/            WebSource for sigil clients
    sigil_ui/static/            the UI (ES modules, no build step)
-   tests/                      python3 -B -m unittest discover -s tests
+   tests/                      pytest tests
    loadtests/                  locust scenarios for the JSON API
    docs/                       these pages (Sphinx, sphinx_rtd_theme)
 
-Run the tests from the repository root:
+Install the test extra, then run the tests from the repository root (in parallel by default, ``pytest -n 0`` for serial):
 
 .. code-block:: bash
 
-   python3 -B -m unittest discover -s tests
+   pip install -e '.[test]'
+   pytest tests

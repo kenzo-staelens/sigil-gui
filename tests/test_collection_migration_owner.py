@@ -1,4 +1,4 @@
-"""A deleted account's sigil is not re-owned by the .collections.json import. Run with:  python3 -B -m unittest tests.test_collection_migration_owner"""
+"""A deleted account's sigil is not re-owned by the .collections.json import. Run with:  pytest tests/test_collection_migration_owner.py"""
 
 import json
 import sys

@@ -1,4 +1,4 @@
-"""--reset-admin: new admin password, sessions and tokens end, non-admins are refused. Run with:  python3 -B -m unittest discover -s tests"""
+"""--reset-admin: new admin password, sessions and tokens end, non-admins are refused. Run with:  pytest tests"""
 
 import contextlib
 import io

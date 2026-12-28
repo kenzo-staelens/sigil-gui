@@ -22,7 +22,8 @@ All scripts live in `.dev/scripts/`.
   reload at `http://127.0.0.1:8000`. Set `DOCS_PORT` to bind another port. The `docs/` folder is mounted read-only.
 - `lint-md.sh` runs `markdownlint-cli` with the repository's `.markdownlint.json` over every markdown file that
   git tracks or does not ignore.
-- `test-local.sh` runs `python3 -B -m unittest discover -s tests` on the host, without Docker.
+- `test-local.sh` runs `python3 -B -m pytest tests` on the host, without Docker. Install the test extra first with
+  `pip install -e '.[test]'`. Tests run in parallel through pytest-xdist; `pytest -n 0` runs them one by one.
 
 ## Compose files
 

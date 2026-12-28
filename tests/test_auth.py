@@ -1,4 +1,4 @@
-"""Run with:  py -m unittest discover -s tests"""
+"""Run with:  pytest tests"""
 
 import sys
 import tempfile

@@ -1,4 +1,4 @@
-"""Zip export into a shared archive, and streaming a spooled file body. Run with:  py -m unittest discover -s tests"""
+"""Zip export into a shared archive, and streaming a spooled file body. Run with:  pytest tests"""
 
 import io
 import sys

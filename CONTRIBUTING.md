@@ -18,13 +18,17 @@ Thanks for your interest. This guide covers setup, tests and how to submit chang
 
 ## Running Tests
 
-Run the full suite from the repository root:
+Install the test extra and run the full suite from the repository root. `sigil-cli` is not on PyPI yet, so it
+comes from GitHub first, as in CI:
 
 ```bash
-python3 -B -m unittest discover -s tests
+pip install "sigil-cli @ git+https://github.com/kenzo-staelens/sigil"
+pip install -e '.[test]'
+pytest tests
 ```
 
-Use `-B` so that no `__pycache__` folders are written. Add or update tests for any new behaviour or bug fix.
+The suite runs in parallel through pytest-xdist (`-n auto` in `pyproject.toml`). Use `pytest tests -n 0` to run it one
+test at a time. Add or update tests for any new behaviour or bug fix.
 
 ## Local Development
 

@@ -1,6 +1,6 @@
 """PUT /api/sigils/{name}/owner: hand a sigil to a team or to a user; storage, collection rule and the error answers.
 
-Run with:  python3 -B -m unittest discover -s tests -p test_owner_move.py
+Run with:  pytest tests/test_owner_move.py
 """
 
 import json

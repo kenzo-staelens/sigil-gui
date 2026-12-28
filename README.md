@@ -4,6 +4,7 @@ Web UI to manage a repository of [sigil](https://github.com/kenzo-staelens/sigil
 
 ```
 py main.py [--host 127.0.0.1] [--port 8000] [--data ./data] [--accounts | --auth admin:password] [--config sigil-ui.toml]
+py main.py --accounts --reset-admin <username>   # new admin password, printed once; then exit
 ```
 
 No install step: on first run, missing dependencies (`sigil-cli`, `pyyaml`) are vendored into `./.deps`
@@ -78,8 +79,10 @@ that admin if there are no accounts yet; `--accounts` turns it on for an existin
 - **Password reset** (no email): an admin clicks *Reset link* on another user's row (`POST /api/admin/users/{name}/reset` → 201
   `{token, expires_at, path}`, `path` = `/#/reset?token=…`). The link works once, for 24 h, is stored hashed, and a new one replaces the
   old. Redeeming it (`POST /api/auth/reset` `{token, password}`) sets the password and signs the account out everywhere; it does not sign
-  you in. A disabled account gets 409. The sign-in page says "Forgot your password?". A locked-out lone admin has no recourse yet
-  (a `--reset-admin` CLI flag is a possible follow-up).
+  you in. A disabled account gets 409. The sign-in page says "Forgot your password?".
+- **Locked-out admin** (no server needed): `py main.py --accounts --reset-admin <username>` sets a new random password for that existing
+  admin, prints it once to stdout, ends its sessions and access tokens, and exits 0. Accounts off, an unknown user or a non-admin exits 1
+  with a message on stderr. It reads `<data>/.auth.sqlite` directly, so stop the server first if one is running on that data.
 - **Delete account** (*Danger zone* panel, `DELETE /api/account` `{password}`, session cookie only): 409 while you own a team or are the last
   admin. Sigils stay: personal ones lose their owner (admins still see them), team-owned ones keep their team. Sessions, tokens and
   preferences go. The username is retired (also by an admin's delete), so it cannot be registered again; issues keep the name as author.
@@ -217,6 +220,8 @@ Cosmetic hints live in `sigil_ui/introspection/overrides.py`; new widget = one f
     python3 -m locust -f loadtests/locustfile.py --headless -u 10 -r 5 -t 20s --host http://localhost:8132
 
 `LOAD_USER` / `LOAD_PASSWORD` override the credentials.
+
+Multiple users and mentions: `LOAD_USERS=4` makes the admin create accounts `lt1`..`lt4` at test start, and each simulated user logs in as one of them. Users comment on a shared public sigil (`loadtest-mentions`) mentioning the next account, check that account's notifications and mark them read. Mentions need `LOAD_USERS >= 2`.
 
 ## Layout
 

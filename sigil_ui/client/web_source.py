@@ -33,6 +33,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sigil.datasource import DataSource
+from sigil.models import ExitCodes
 
 try:
     from sigil import ScriptSource
@@ -124,7 +125,11 @@ class WebSource(DataSource):
         return _get(str(root_path), url)
 
     def read(self, root_path: Path | str, filename: str) -> Any:
-        text = self._fetch(root_path, filename)
+        try:
+            text = self._fetch(root_path, filename)
+        except FileNotFoundError:  # as JSONSource: a missing file exits cleanly, read_configuration maps it to None
+            _logger.error("file '%s/%s' not found", root_path, filename)
+            sys.exit(ExitCodes.FILE_NOT_FOUND.value)
         if filename.endswith('.json') or yaml is None:
             return json.loads(text)
         return yaml.safe_load(text)
@@ -132,6 +137,8 @@ class WebSource(DataSource):
     def read_configuration(self, root_path: Path | str, target: str) -> dict | None:
         try:
             return self.read(root_path, target)
+        except SystemExit:  # read already logged it
+            return None
         except (urllib.error.URLError, ValueError, OSError) as e:
             _logger.error('failed to load %s/%s\n  %s', root_path, target, e)
             return None

@@ -139,8 +139,8 @@ class SigilEditor {
     const result = await settingsDialog(this.draft.name, this.collection);
     if (result === 'deleted') return navigate('#/');
     if (!result) return;
-    // ponytail: a trailing '?' or '&' makes the hash differ, so the router remounts this sigil (owner and access changed) and the query (tab, issue) stays.
-    if (result.moved) return navigate(`${location.hash}${location.hash.includes('?') ? '&' : '?'}`);
+    // ponytail: the router remounts only when the hash changes, so toggle one trailing '?' or '&' (the query stays). Upgrade: a real remount call if the router exports one.
+    if (result.moved) return navigate(/[?&]$/.test(location.hash) ? location.hash.slice(0, -1) : `${location.hash}${location.hash.includes('?') ? '&' : '?'}`);
     this.collection = result.collection;
     const next = this.#titleCrumbs();
     this.titleEl.replaceWith(next);

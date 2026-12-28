@@ -31,6 +31,7 @@ class Settings:
     accounts: bool = False  # sign-in, per-user sigils, sharing
     registration: bool = True  # may visitors create their own account
     admin: str | None = None  # 'user:password' of the first admin (only used while there are no accounts)
+    reset_admin: str | None = None  # --reset-admin USER: a command, not a server start (see main.py)
     static_dir: Path = PACKAGE_DIR / 'static'
 
     @classmethod
@@ -78,8 +79,14 @@ class Settings:
             default=_truthy(setting('registration', True)),
             help='let visitors create their own account (default on; also SIGIL_UI_REGISTRATION=0)',
         )
+        parser.add_argument(
+            '--reset-admin',
+            metavar='USERNAME',
+            help='set a new random password for this admin, print it once, end its sessions and tokens, and exit',
+        )
         args = parser.parse_args(argv)
         if args.auth and ':' not in args.auth:
             parser.error('--auth must look like USER:PASSWORD')
         return cls(host=args.host, port=args.port, data_dir=args.data.resolve(),
-                   accounts=args.accounts or bool(args.auth), registration=args.registration, admin=args.auth)
+                   accounts=args.accounts or bool(args.auth), registration=args.registration, admin=args.auth,
+                   reset_admin=args.reset_admin)

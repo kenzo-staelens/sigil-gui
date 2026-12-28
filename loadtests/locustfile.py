@@ -4,26 +4,62 @@
 
 Needs accounts on (login is POST /api/auth/login). Credentials: LOAD_USER / LOAD_PASSWORD
 (default admin / change-me-please). Read tasks are ~80% of the weight, light writes ~20%.
-No deletes, no password or account changes, no admin routes.
+No deletes, no password or account changes, no admin routes except the setup below.
+
+LOAD_USERS=N (N >= 2): at test start the admin creates accounts lt1..ltN with LOAD_PASSWORD (existing ones are kept),
+and each simulated user logs in as one of them round-robin. Mention tasks need N >= 2: a user comments
+on a shared public sigil mentioning the next account, and that account must see the notification.
+Setup runs in the process that fires test_start (local or --headless single process).
 """
 
+import itertools
 import os
 import random
 
-from locust import HttpUser, between, task
+import requests
+from locust import HttpUser, between, events, task
 
 USER = os.getenv('LOAD_USER', 'admin')
 PASSWORD = os.getenv('LOAD_PASSWORD', 'change-me-please')
+LOAD_USERS = int(os.getenv('LOAD_USERS', '0'))
+ACCOUNTS = [f'lt{i}' for i in range(1, LOAD_USERS + 1)]
+MENTION_SIGIL = 'loadtest-mentions'
 SEARCH_TERMS = ['a', 'e', 'test', 'graph', 'node']
 # 404/403 are expected when a sigil listed a moment ago was renamed, deleted or hidden.
 DISCOVERED = (200, 403, 404)
+
+_spawned = itertools.count()  # simulated users started so far, for round-robin accounts
+_mention_issue: list[int] = []  # number of the shared issue, set by setup_test
+
+
+@events.test_start.add_listener
+def setup_test(environment, **_):
+    host = environment.host
+    admin = requests.Session()
+    admin.post(f'{host}/api/auth/login', json={'username': USER, 'password': PASSWORD}).raise_for_status()
+    for name in ACCOUNTS:
+        r = admin.post(f'{host}/api/admin/users', json={'name': name, 'password': PASSWORD})
+        if r.status_code not in (201, 409):  # 409: already there from an earlier run
+            r.raise_for_status()
+    admin.post(f'{host}/api/sigils', json={'name': MENTION_SIGIL})  # 409 when it exists
+    admin.put(f'{host}/api/sigils/{MENTION_SIGIL}/sharing', json={'visibility': 'public'}).raise_for_status()
+    r = admin.post(f'{host}/api/sigils/{MENTION_SIGIL}/issues', json={'title': 'load test mentions'})
+    r.raise_for_status()
+    _mention_issue[:] = [r.json()['number']]
 
 
 class SigilUser(HttpUser):
     wait_time = between(0.5, 2)
 
     def on_start(self):
-        self._call('POST', '/api/auth/login', '/api/auth/login', json={'username': USER, 'password': PASSWORD})
+        idx = next(_spawned)
+        self.account = ACCOUNTS[idx % len(ACCOUNTS)] if ACCOUNTS else USER
+        self._call('POST', '/api/auth/login', '/api/auth/login', json={'username': self.account, 'password': PASSWORD})
+        self.peer = ACCOUNTS[(idx + 1) % len(ACCOUNTS)] if len(ACCOUNTS) >= 2 else None
+        if self.peer:  # second session for the mentioned account, so its notifications can be read
+            r = requests.post(f'{self.host}/api/auth/login', json={'username': self.peer, 'password': PASSWORD})
+            r.raise_for_status()
+            self.peer_cookies = dict(r.cookies)
         self.names: list[str] = []  # sigil names from the last list
         self.issues: list[tuple[str, int]] = []  # (sigil, number) this user opened
         self.list_sigils()
@@ -108,3 +144,23 @@ class SigilUser(HttpUser):
         ids = [n['id'] for n in r.json()['items']] if r.status_code == 200 else []
         if ids:
             self._call('POST', '/api/notifications/read', '/api/notifications/read', json={'ids': ids})
+
+    @task(2)
+    def mention(self):
+        if not self.peer or not _mention_issue:
+            return
+        number = _mention_issue[0]
+        self._call('POST', f'/api/sigils/{MENTION_SIGIL}/issues/{number}/comments',
+                   '/api/sigils/[name]/issues/[n]/comments', ok=(201,),
+                   json={'body': f'@{self.peer} load test mention'})
+        with self.client.request('GET', '/api/notifications?unread=1&per_page=20', name='/api/notifications?unread=1 (peer)',
+                                 cookies=self.peer_cookies, catch_response=True) as r:
+            hit = [i for i in r.json()['items'] if i['kind'] == 'mention' and i['actor'] == self.account
+                   and i['number'] == number] if r.status_code == 200 else []
+            if hit:
+                r.success()
+            else:
+                r.failure('mention not delivered')
+        if hit:
+            self._call('POST', '/api/notifications/read', '/api/notifications/read (peer)', cookies=self.peer_cookies,
+                       json={'ids': [hit[0]['id']]})

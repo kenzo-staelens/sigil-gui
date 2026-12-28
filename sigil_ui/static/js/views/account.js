@@ -16,7 +16,7 @@ import { navigate } from '../router.js';
 import { isAdmin, session } from '../session.js';
 import { VISIBILITY_LABEL } from '../visibility.js';
 
-const SECTIONS = [['preferences', 'Preferences'], ['security', 'Security'], ['tokens', 'Access tokens'], ['data', 'Your data'], ['session', 'Danger zone']];
+const SECTIONS = [['preferences', 'Preferences'], ['security', 'Security'], ['tokens', 'Access tokens'], ['data', 'Your data'], ['danger', 'Danger zone']];
 const SAVED_MS = 2500;
 const VISIBILITY_HELP = 'For sigils you create on your own. Sigils made in a team start private.';
 
@@ -113,7 +113,7 @@ const dataPanel = () => panel('data', 'Your data', h('div', { class: 'panel-body
   h('p', { class: 'muted' }, 'Zip of the sigils you own. Shared ones are excluded.'),
   h('a', { class: 'btn', href: api.account.exportUrl, download: 'sigils.zip' }, 'Download all my sigils (.zip)')));
 
-const sessionPanel = () => panel('session', 'Danger zone',
+const dangerPanel = () => panel('danger', 'Danger zone',
   h('div', { class: 'panel-body session-actions' },
     h('button', { type: 'button', class: 'btn-danger', onclick: async () => { if (await deleteAccountDialog()) signOut(); } }, 'Delete account…')));
 
@@ -142,7 +142,7 @@ export async function mount(container, { tab } = {}) {
   if (!session.user) { navigate('#/login'); return {}; }
   const info = await api.account.get().catch((e) => { toastError(e); return null; });
   if (info) Object.assign(preferences, info.preferences);
-  const main = h('div', { class: 'profile-main' }, await preferencesPanel(), securityPanel(), panel('tokens', 'Access tokens', tokenList()), dataPanel(), sessionPanel());
+  const main = h('div', { class: 'profile-main' }, await preferencesPanel(), securityPanel(), panel('tokens', 'Access tokens', tokenList()), dataPanel(), dangerPanel());
   const side = identityCard(info);
   container.append(h('section', { class: 'page page-wide profile' }, side.element, main));
   // the section in view is marked (aria-current) as the page scrolls; a click marks it straight away

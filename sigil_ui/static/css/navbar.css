@@ -1,0 +1,34 @@
+/* Topbar search (GitHub style): brand + nav left, search centre, account (theme inside its menu) right. */
+.topbar { gap: 16px; }
+.nav-search { position: relative; flex: 1 1 0; min-width: 0; max-width: 360px; margin: 0 auto; }
+.guest-auth[hidden] { display: none; }
+.menu-theme { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; }
+.menu-theme select { width: auto; padding: 2px 8px; }
+/* the field is a raised surface on the topbar (visible in every theme, paper included) */
+.nav-search input[type=search] { width: 100%; max-width: none; padding-right: 32px; background: var(--surface-2); }
+/* the native clear (✕) sits at the padding edge (32px in); pull it 24px right so it is 8px from the field edge */
+.nav-search input[type=search]::-webkit-search-cancel-button { margin-inline-end: -24px; }
+.nav-search-hint {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;
+  font: inherit; font-size: 12px; line-height: 1; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted);
+}
+.nav-search:focus-within .nav-search-hint, .nav-search input:not(:placeholder-shown) ~ .nav-search-hint { display: none; }
+.topbar nav[hidden], .topbar nav a[hidden] { display: none; }
+
+/* the search shrinks instead of wrapping; only very narrow screens give it its own row */
+@media (max-width: 800px) {
+  .topbar { gap: 8px 12px; padding: 0 12px; }
+  .topbar nav a { padding: 0 8px; }
+  .user-name { display: none; }
+  .user-button { padding-right: 8px; }
+}
+@media (max-width: 640px) {
+  .brand-sub, .nav-search-hint { display: none; }
+  .topbar .account { gap: 4px; }
+  .topbar .account .btn { padding-inline: 8px; }
+}
+@media (max-width: 480px) {
+  .topbar { flex-wrap: wrap; padding: 8px 12px; }
+  .topbar .account { margin-left: auto; }
+  .nav-search { order: 10; flex: 1 0 100%; max-width: none; margin: 0; }
+}

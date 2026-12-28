@@ -1,0 +1,113 @@
+/* sigil header, two rows, neither wraps. Row 1 is a two-column grid: .sigil-title (back, title, status chip) takes the
+   free space and shrinks; .sigil-actions (history, jump search, Save) always sits in the far-right column.
+   Row 2: tabs (left; they scroll inside their own cell) and Export, Fork, Settings, More (right). Both right groups are .sigil-actions. */
+.sigil-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 24px 8px; }
+.sigil-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sigil-head [hidden] { display: none !important; }
+.sigil-head h1 { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sigil-head .back { color: var(--muted); text-decoration: none; white-space: nowrap; flex: none; }
+.sigil-head kbd { font: .75rem var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.jump-btn { color: var(--muted); background: var(--bg); min-width: 200px; flex: none; }
+.jump-btn kbd { margin-left: auto; }
+.status-chip { white-space: nowrap; flex: none; }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: middle; }
+.status-chip.chip-warn { border-style: solid; background: color-mix(in srgb, var(--warn) 15%, transparent); }
+.status-chip.chip-warn .status-dot { background: var(--warn); }
+.status-chip.chip-ok { color: var(--muted); }
+.status-chip.chip-ok .status-dot { background: var(--ok); }
+
+/* row 2 is a pure two-column grid: tabs scroll inside column 1, actions take column 2 and never wrap below the tabs */
+.sigil-tabrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.sigil-tabrow .tabs { display: flex; gap: 0; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.sigil-tabrow .tabs button { flex: none; white-space: nowrap; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 8px 16px; }
+.sigil-tabrow .tabs button:hover { color: var(--text); background: none; }
+.sigil-tabrow .tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); background: none; }
+.sigil-tabrow .tabs button.has-errors { color: var(--text); }
+.sigil-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.sigil-actions .btn, .sigil-actions .btn-primary, .sigil-actions summary.btn { white-space: nowrap; }
+.sigil-actions .btn-primary:disabled { opacity: 1; filter: none; background: var(--surface-3); color: var(--muted); border-color: var(--border); cursor: default; }
+.head-group { display: flex; gap: 2px; }
+.head-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+.badge { display: inline-block; margin-left: 6px; min-width: 1.4em; padding: 0 6px; border-radius: 2em; font-size: 12px; line-height: 18px; text-align: center; background: var(--surface-3); color: var(--text); }
+.badge-error { background: var(--danger); color: var(--accent-ink); }
+@media (max-width: 900px) {
+  .sigil-head, .sigil-title { gap: 8px; }
+  .sigil-tabrow { gap: 8px; }
+  .sigil-head .lbl, .sigil-actions .lbl, .jump-btn .lbl { display: none; }
+  .jump-btn { min-width: 0; }
+  .sigil-actions { gap: 4px; }
+  /* status becomes a dot; the text stays for screen readers and in the tooltip */
+  .status-chip { width: 10px; height: 10px; padding: 0; background: var(--muted); }
+  .status-chip .status-dot { display: none; }
+  .status-chip.chip-ok { background: var(--ok); }
+  .status-chip.chip-warn { background: var(--warn); }
+  .status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+.tab-panels { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tab-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.tab-panel > .split { flex: 1; }
+.page.narrow { max-width: 880px; margin: 0; }
+.page-head h2 { margin-right: auto; }
+
+.inspector-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inspector-actions { margin-left: auto; display: flex; gap: 6px; }
+.args-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.args-add { display: flex; gap: 6px; flex-wrap: wrap; }
+.arg-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.arg-card.arg-group, .arg-card.arg-mutex { border-left: 3px solid var(--kind-inherit); }
+.arg-head { display: flex; align-items: center; gap: 2px; padding: 2px 4px; }
+.arg-toggle { flex: 1; min-width: 0; text-align: left; display: flex; gap: 8px; align-items: center; }
+.arg-toggle[aria-expanded="true"] > span:first-child { transform: rotate(90deg); }
+.arg-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arg-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.arg-body { padding: 12px; border-top: 1px solid var(--border); }
+.arg-body h4 { margin: 12px 0 6px; }
+
+.scripts { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
+.scripts > aside { border-right: 1px solid var(--border); padding: 16px 16px 16px 24px; overflow: auto; display: grid; gap: 6px; align-content: start; background: var(--surface); }
+.script-list { display: grid; gap: 6px; align-content: start; }
+.script-list-head { display: flex; justify-content: space-between; align-items: center; }
+.script-item { display: grid; text-align: left; gap: 0; }
+.script-item.active { border-color: var(--accent); }
+.script-editor { padding: 16px 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.script-editor textarea { flex: 1; min-height: 300px; }
+.script-editor-head { display: flex; justify-content: space-between; align-items: center; }
+
+.diagnostics { list-style: none; padding: 0; display: grid; gap: 6px; }
+.diag { display: flex; gap: 10px; padding: 8px 12px; border-radius: 6px; background: var(--surface); border-left: 4px solid var(--warn); }
+.diag-error { border-left-color: var(--danger); } .diag-error .diag-icon { color: var(--danger); } .diag-warning .diag-icon { color: var(--warn); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 800px) { .scripts { grid-template-columns: 1fr; } }
+
+details.section { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); padding: 8px 12px; }
+details.section > summary { cursor: pointer; font-weight: 600; }
+details.section[open] > summary { margin-bottom: 12px; }
+
+.code-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px; }
+.code-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.code-head p { margin: 0; max-width: 60ch; }
+.code-editor { flex: 1; min-height: 320px; resize: none; line-height: 1.5; }
+
+/* code boxes: textarea over a highlighted <pre>; font, padding and wrapping MUST match */
+.code-box { position: relative; flex: 1; min-height: 320px; display: flex; }
+.code-hl, .code-input {
+  font: .88rem/1.5 var(--mono); tab-size: 4; white-space: pre; letter-spacing: 0;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; margin: 0;
+}
+.code-hl { position: absolute; inset: 0; overflow: hidden; background: var(--bg); color: var(--text); pointer-events: none; }
+.code-hl code { display: block; font: inherit; }
+.code-input { position: relative; flex: 1; width: 100%; resize: none; background: transparent; color: transparent; caret-color: var(--text); overflow: auto; }
+.code-input::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.tok-comment { color: var(--muted); font-style: italic; }
+.tok-string { color: var(--kind-dep); }
+.tok-keyword { color: var(--kind-inherit); }
+.tok-constant, .tok-number { color: var(--warn); }
+.tok-func, .tok-key { color: var(--kind-tree); }
+.tok-deco { color: var(--branch-4); }
+.chip-helper { background: var(--kind-inherit); color: var(--accent-ink); }
+
+.check-status { font-size: 12px; min-height: 1.4em; }
+.check-status.check-error { color: var(--danger); }
+
+/* "Depends on N · Used by M" line on the manifest tab */
+.relations { margin: 0 0 16px; }

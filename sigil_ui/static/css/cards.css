@@ -1,0 +1,19 @@
+
+.table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+.table td.mono { white-space: nowrap; }
+.table th, .table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.table select { width: auto; }
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.row-actions button { white-space: nowrap; }
+.members { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.member { display: inline-flex; align-items: center; gap: 4px; }
+
+.menu { position: relative; display: inline-block; }
+.menu > summary { list-style: none; cursor: pointer; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: min(260px, calc(100vw - 16px)); max-width: min(340px, calc(100vw - 16px)); overflow-wrap: anywhere; display: grid;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow); }
+.menu-item { display: grid; padding: 6px 10px; border-radius: var(--radius); color: var(--text); text-decoration: none; }
+.menu-item:hover { background: var(--surface-3); }
+.menu-item .muted { font-size: 12px; }

@@ -1,0 +1,9 @@
+.deps/
+.deps-*/
+data/
+__pycache__/
+*.pyc
+.venv/
+*.sqlite
+*.sqlite-journal
+.env

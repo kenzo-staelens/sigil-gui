@@ -1,0 +1,25 @@
+.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; max-width: min(420px, 90vw); }
+.toast {
+  background: var(--surface-3); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  border-radius: 6px; padding: 10px 14px; box-shadow: var(--shadow); display: flex; gap: 10px; align-items: start;
+}
+.toast-error { border-left-color: var(--danger); } .toast-success { border-left-color: var(--ok); }
+.toast button { margin-left: auto; padding: 0 6px; background: none; border: 0; }
+
+dialog {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 0; box-shadow: var(--shadow); width: min(460px, 92vw);
+}
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+dialog form { display: grid; gap: 16px; padding: 20px; }
+dialog .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+dialog.palette { width: min(640px, 92vw); padding: 12px; margin-top: 12vh; }
+.palette input { margin-bottom: 8px; }
+.palette-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; display: grid; gap: 2px; }
+.palette-list li { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.palette-list li[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.palette-list li[aria-selected="true"] .muted { color: inherit; opacity: .8; }
+.palette-label { font-weight: 600; }
+.palette-list small { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.palette-empty { cursor: default !important; }

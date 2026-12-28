@@ -1,0 +1,45 @@
+input[type=text], input[type=password], input[type=number], input[type=search], textarea, select {
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; width: 100%;
+}
+input:hover, textarea:hover, select:hover { border-color: var(--muted); }
+textarea { resize: vertical; min-height: 2.4em; }
+textarea.code { font-family: var(--mono); font-size: .88rem; tab-size: 4; white-space: pre; }
+/* identifiers typed in forms: names, versions, flags, dests (renderForm mono option) */
+input.mono, textarea.mono { font-family: var(--mono); font-size: 13px; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.invalid { border-color: var(--danger) !important; }
+
+.form { display: grid; gap: 14px; }
+.field { display: grid; gap: 4px; }
+.field > label, .field > .label { font-weight: 600; font-size: 14px; }
+.field .req { color: var(--danger); margin-left: 2px; }
+.field .help { color: var(--muted); font-size: 12px; }
+.field .error { color: var(--danger); font-size: 12px; }
+.field-bool { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.field-bool .help { flex-basis: 100%; }
+details.advanced { border-top: 1px solid var(--border); padding-top: 10px; }
+details.advanced > summary { cursor: pointer; color: var(--muted); margin-bottom: 10px; }
+details.advanced > .form { margin-top: 10px; }
+
+.list-widget { display: grid; gap: 6px; }
+.list-row { display: flex; gap: 6px; align-items: center; }
+.list-row > input { flex: 1; }
+.list-row .status { font-size: 12px; white-space: nowrap; }
+.picks { display: grid; gap: 4px; }
+.picks label { display: flex; gap: 8px; align-items: center; }
+.extras-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; align-items: start; }
+
+.toolbar input[type=search] { max-width: 360px; }
+.toolbar .muted { white-space: nowrap; }
+
+.combo { position: relative; display: block; }
+.combo-list {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 2px 0 0; padding: 4px; list-style: none;
+  max-height: 14em; overflow: auto; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: var(--shadow);
+}
+.combo-list li { padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.combo-list li:hover, .combo-list li[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.list-row > .combo { flex: 1; }

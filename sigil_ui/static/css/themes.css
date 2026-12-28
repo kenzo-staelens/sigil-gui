@@ -1,0 +1,73 @@
+/* Palettes only: every colour in the app comes from the variables in base.css.
+   No data-theme attribute = follow the OS (base.css).
+   --branch-1..8 is the palette for command groups and sigils in the graphs: every theme must define all 8. */
+/* explicit values: otherwise an OS in light mode would win via base.css' media query */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1117; --surface: #161b22; --surface-2: #1c2128; --surface-3: #262c36;
+  --topbar: #010409;
+  --border: #30363d; --text: #e6edf3; --muted: #8d96a0; --accent: #4493f8;
+  --accent-ink: #0d1117; --danger: #f85149; --warn: #d29922; --ok: #3fb950; --ok-ink: #0d1117;
+  --done: #a371f7;
+  --shadow: 0 8px 24px rgb(1 4 9 / .5);
+  --kind-tree: #38bdf8; --kind-inherit: #c084fc; --kind-dep: #34d399;
+  --branch-1: #38bdf8; --branch-2: #fb923c; --branch-3: #34d399; --branch-4: #f472b6;
+  --branch-5: #a78bfa; --branch-6: #facc15; --branch-7: #f87171; --branch-8: #a3e635;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fff; --surface: #f6f8fa; --surface-2: #eaeef2; --surface-3: #d0d7de;
+  --topbar: #f6f8fa;
+  --border: #d1d9e0; --text: #1f2328; --muted: #59636e; --accent: #0969da;
+  --accent-ink: #fff; --danger: #b91c1c; --warn: #92400e; --ok: #1a7f37; --ok-ink: #fff;
+  --done: #8250df;
+  --shadow: 0 8px 24px rgb(31 35 40 / .15);
+  --kind-tree: #0369a1; --kind-inherit: #7e22ce; --kind-dep: #047857;
+  --branch-1: #0369a1; --branch-2: #c2410c; --branch-3: #047857; --branch-4: #be185d;
+  --branch-5: #6d28d9; --branch-6: #a16207; --branch-7: #b91c1c; --branch-8: #4d7c0f;
+}
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f3ecdd; --surface: #fbf7ec; --surface-2: #efe6d2; --surface-3: #e4d8bd;
+  --topbar: #fbf7ec;
+  --border: #d3c4a3; --text: #3a3226; --muted: #6a5d47; --accent: #a4501f;
+  --accent-ink: #fff8ee; --danger: #a52a2a; --warn: #8a5a00; --ok: #4d7a2a; --ok-ink: #fff8ee;
+  --done: #6e4a9e;
+  --shadow: 0 8px 24px rgb(80 55 20 / .18);
+  --kind-tree: #a4501f; --kind-inherit: #7a4a8a; --kind-dep: #3d7a5a;
+  --branch-1: #0369a1; --branch-2: #c2410c; --branch-3: #047857; --branch-4: #be185d;
+  --branch-5: #6d28d9; --branch-6: #a16207; --branch-7: #b91c1c; --branch-8: #4d7c0f;
+}
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: #0e1020; --surface: #161933; --surface-2: #1f2347; --surface-3: #2a3060;
+  --topbar: #0a0c18;
+  --border: #323a72; --text: #e4e7ff; --muted: #9aa2d6; --accent: #8b9bff;
+  --accent-ink: #0b0e26; --danger: #ff7b93; --warn: #ffc65c; --ok: #6ee7a8; --ok-ink: #0b0e26;
+  --done: #b9a4ff;
+  --kind-tree: #8b9bff; --kind-inherit: #e29bff; --kind-dep: #5eead4;
+  --branch-1: #38bdf8; --branch-2: #fb923c; --branch-3: #34d399; --branch-4: #f472b6;
+  --branch-5: #a78bfa; --branch-6: #facc15; --branch-7: #f87171; --branch-8: #a3e635;
+}
+:root[data-theme="cobalt"] {
+  color-scheme: dark;
+  --bg: #0f1218; --surface: #171b24; --surface-2: #202633; --surface-3: #2a3242;
+  --topbar: #0a0d12;
+  --border: #323b4f; --text: #e3e8f2; --muted: #8e9ab3; --accent: #367bf0;
+  --accent-ink: #fff; --danger: #ff6b6b; --warn: #f5b942; --ok: #3ddc97; --ok-ink: #0f1218;
+  --done: #a78bfa;
+  --kind-tree: #4f93ff; --kind-inherit: #b794f6; --kind-dep: #2fd6c1;
+  --branch-1: #38bdf8; --branch-2: #fb923c; --branch-3: #34d399; --branch-4: #f472b6;
+  --branch-5: #a78bfa; --branch-6: #facc15; --branch-7: #f87171; --branch-8: #a3e635;
+}
+:root[data-theme="crimson"] {
+  color-scheme: dark;
+  --bg: #170c0e; --surface: #221214; --surface-2: #2e181b; --surface-3: #3d2125;
+  --topbar: #110709;
+  --border: #54292e; --text: #f3e6e7; --muted: #bf9a9d; --accent: #e5484d;
+  --accent-ink: #fff; --danger: #fca5a5; --warn: #fbbf24; --ok: #6ee7a8; --ok-ink: #170c0e;
+  --done: #c4a0f5;
+  --kind-tree: #ff6b6b; --kind-inherit: #f0abfc; --kind-dep: #fdba74;
+  --branch-1: #38bdf8; --branch-2: #fb923c; --branch-3: #34d399; --branch-4: #f472b6;
+  --branch-5: #a78bfa; --branch-6: #facc15; --branch-7: #f87171; --branch-8: #a3e635;
+}

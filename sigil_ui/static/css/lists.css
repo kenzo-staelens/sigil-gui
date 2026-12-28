@@ -1,0 +1,151 @@
+/* Repository list, teams and profile pages: GitHub/GitLab-style panels, rows and side lists. */
+.page-wide { max-width: 1280px; }
+
+.avatar { --size: 28px; width: var(--size); height: var(--size); border-radius: 50%; flex: none; display: inline-grid; place-items: center;
+  font-size: calc(var(--size) * .4); font-weight: 600; background: hsl(var(--hue) 45% 36%); color: #fff; user-select: none; }
+.avatar-square { border-radius: 22%; }
+
+.panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.panel-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.panel-head h2 { margin-right: auto; }
+.panel-head input { width: 220px; }
+.panel-body { padding: 16px; display: grid; gap: 12px; }
+.panel-body + .member-list { border-top: 1px solid var(--border); }
+
+/* sigil list */
+.repo-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.repo-layout:has(.facets[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.facets { display: grid; gap: 2px; position: sticky; top: 12px; }
+.facets h3 { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.facet { justify-content: space-between; width: 100%; background: transparent; border-color: transparent; text-align: left; }
+.facet > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facet[aria-current="true"] { background: var(--surface-2); border-color: var(--border); font-weight: 600; }
+.facet.is-context { color: var(--muted); }
+/* collection tree (components/collection-tree.js): indent by --depth, toggle turns when open */
+.coll-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.coll-tree[role="group"] { margin-top: 2px; }
+.coll-row { display: flex; align-items: center; gap: 2px; min-width: 0; padding-inline-start: calc(var(--depth, 0) * 16px); }
+.coll-row > .facet { flex: 1; min-width: 0; }
+.coll-toggle { flex: none; width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.coll-toggle svg { transition: none; }
+.coll-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.coll-toggle-gap { cursor: default; }
+.coll-owner { display: grid; gap: 2px; margin-top: 8px; }
+.coll-owner > h3 { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 4px; }
+.coll-filter { display: grid; gap: 4px; margin-bottom: 6px; }
+.coll-filter-row { display: flex; gap: 4px; align-items: center; }
+.coll-filter-row input { min-width: 0; flex: 1; }
+.coll-filter .help { margin: 0; }
+/* manage collections dialog (components/collections-dialog.js) */
+/* The markup is not a form (no overlays.css `dialog form` padding): header, body and footer are direct children, so they pad themselves. */
+.coll-dialog { width: min(880px, calc(100vw - 32px)); min-height: min(360px, 80vh); max-height: 80vh; padding: 0; }
+.coll-dialog[open] { display: flex; flex-direction: column; }
+.coll-dialog > h2 { margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 1.1rem; }
+.coll-dialog > .dialog-actions { padding: 12px 20px; border-top: 1px solid var(--border); }
+.coll-layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: stretch; padding: 16px 20px; }
+.coll-browse { display: grid; align-content: start; gap: 8px; min-width: 0; min-height: 0; height: 100%; overflow: auto; }
+.coll-detail { display: grid; align-content: start; gap: 16px; min-width: 0; min-height: 0; overflow: auto; }
+.coll-detail h3 { margin: 0 0 4px; }
+.coll-summary { display: grid; gap: 8px; }
+.coll-summary p { margin: 0; }
+@media (max-width: 900px) {
+  .coll-layout { grid-template-columns: 1fr; overflow: auto; }
+  .coll-browse { height: auto; max-height: 40vh; overflow: auto; }
+  .coll-detail { overflow: visible; }
+}
+.search-form { display: flex; gap: 8px; flex: 1; }
+.search-form input[type=search] { max-width: none; flex: 1; }
+.result-count { margin: -4px 0 12px; }
+.repo-list, .member-list { list-style: none; margin: 0; padding: 0; }
+.repo-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.repo-row { display: flex; gap: 16px; align-items: flex-start; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.repo-row:last-child { border-bottom: 0; }
+.repo-row:hover { background: var(--surface-2); }
+.repo-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.repo-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* sigil names and versions are identifiers: mono, like the CLI shows them. Underline only on hover in lists. */
+.repo-title > a, .repo-title > strong { font-family: var(--mono); font-size: 13px; font-weight: 600; text-decoration: none; }
+.repo-title > a:hover { text-decoration: underline; }
+.repo-title > .muted { font-family: var(--mono); font-size: 12px; }
+.team-result .repo-title > a, .issue-row .repo-title > a { font-family: var(--sans); font-size: 14px; }
+.repo-desc { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.repo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+a.issue-count, a.issue-count:hover { color: var(--ok); text-decoration: none; }
+.repo-actions { display: flex; gap: 6px; flex: none; align-items: center; }
+.row-menu > summary { padding: 2px 10px; font-weight: 700; line-height: 1.4; }
+.row-menu[open] > summary { background: var(--surface-3); }
+.repo-broken { border-left: 3px solid var(--danger); }
+.repo-list > .empty { border: 0; }
+.tag { background: var(--surface-3); border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 2em; padding: 0 7px; font-size: 12px; line-height: 18px; color: var(--text); cursor: pointer; }
+span.tag { cursor: default; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 16px; }
+@media (max-width: 800px) {
+  .repo-layout { grid-template-columns: 1fr; }
+  .facets { position: static; grid-auto-flow: column; overflow-x: auto; }
+  .facets h3 { display: none; }
+  .repo-row { flex-wrap: wrap; }
+}
+
+/* teams */
+.split-page { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: start; }
+.side-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.side-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.side-item:hover { background: var(--surface-2); }
+.side-item[aria-current="page"] { background: var(--surface-2); box-shadow: inset 3px 0 var(--accent); font-weight: 600; }
+.side-list .search-form { margin: 4px 0 8px; min-width: 0; }
+.side-list .search-form input[type=search] { min-width: 0; width: 100%; }
+.side-list .search-form button { padding-inline: 10px; }
+.side-list .result-count { margin: 0 0 4px; }
+.side-list .pager { margin-top: 8px; gap: 8px; display: grid; grid-template-columns: 1fr 1fr; }
+.side-list .pager span { grid-column: 1 / -1; order: -1; text-align: center; }
+.side-list .pager[hidden] { display: none; }
+.side-list .empty-compact { padding: 16px 8px; }
+.detail-title { min-width: 0; flex: 1 1 320px; }
+.detail-title h1 { overflow-wrap: anywhere; }
+.panel-head .search-form { flex: 0 1 320px; }
+.panel-head .search-form input[type=search] { width: auto; min-width: 0; }
+.panel-note { margin: 0; padding: 8px 16px 0; }
+.panel > .pager { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); }
+.pager[hidden] { display: none; }
+.side-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-detail { display: grid; gap: 20px; }
+.detail-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.detail-head .page-actions { margin-left: auto; }
+.add-member { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.add-member .combo { flex: 1; min-width: 200px; }
+.add-member select { width: auto; }
+.member-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.member-row:last-child { border-bottom: 0; }
+.member-row select { width: auto; }
+.member-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.member-row .row-actions { margin-left: auto; }
+.member-row .row-actions button { white-space: nowrap; }
+@media (max-width: 800px) { .split-page { grid-template-columns: 1fr; } }
+
+/* profile */
+.profile { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; align-items: start; }
+.profile-card { display: grid; gap: 10px; justify-items: start; }
+.profile-card h1 { overflow-wrap: anywhere; }
+.profile-card p { margin: 0; }
+.profile-main { display: grid; gap: 20px; }
+.profile-main .panel-head .chip { margin-right: auto; }
+.profile-main .panel-head h2 { margin-right: 0; }
+.empty-compact { border: 0; padding: 28px 24px; }
+@media (max-width: 800px) { .profile { grid-template-columns: 1fr; } }
+
+/* account dropdown */
+.user-button { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); }
+.user-button:hover { background: var(--surface-3); }
+.user-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-right { left: auto; right: 0; }
+.menu-head { display: grid; padding: 8px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.menu-sep { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
+button.menu-item { background: transparent; border: 0; text-align: left; font: inherit; cursor: pointer; }
+
+/* sign-in / register: a centred card, not a form stuck to the left edge */
+.auth-page { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; padding-top: clamp(24px, 12vh, 140px); }
+.auth-card { width: min(400px, 100%); padding: 32px; display: grid; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.auth-card h1 { margin: 0; }
+.auth-card .btn-primary { width: 100%; justify-content: center; height: auto; padding: 5px 16px; font-size: 14px; font-weight: 500; }
+.auth-card p { margin: 0; }

@@ -1,0 +1,91 @@
+/* Default (no data-theme): dark, or light when the OS asks for it. Values mirror themes.css; every theme must define every variable. */
+:root {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #1c2128;
+  --surface-3: #262c36;
+  --topbar: #010409;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #8d96a0;
+  --accent: #4493f8;
+  --accent-ink: #0d1117;
+  --danger: #f85149;
+  --warn: #d29922;
+  --ok: #3fb950;
+  --ok-ink: #0d1117;
+  --done: #a371f7;
+  --radius: 6px;
+  --shadow: 0 8px 24px rgb(1 4 9 / .5);
+  --sans: -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --kind-tree: #38bdf8;
+  --kind-inherit: #c084fc;
+  --kind-dep: #34d399;
+  --branch-1: #38bdf8; --branch-2: #fb923c; --branch-3: #34d399; --branch-4: #f472b6;
+  --branch-5: #a78bfa; --branch-6: #facc15; --branch-7: #f87171; --branch-8: #a3e635;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #fff; --surface: #f6f8fa; --surface-2: #eaeef2; --surface-3: #d0d7de;
+    --topbar: #f6f8fa; --border: #d1d9e0; --text: #1f2328; --muted: #59636e; --accent: #0969da;
+    --accent-ink: #fff; --danger: #b91c1c; --warn: #92400e; --ok: #1a7f37; --ok-ink: #fff;
+    --done: #8250df;
+    --shadow: 0 8px 24px rgb(31 35 40 / .15);
+    --kind-tree: #0369a1; --kind-inherit: #7e22ce; --kind-dep: #047857;
+    --branch-1: #0369a1; --branch-2: #c2410c; --branch-3: #047857; --branch-4: #be185d;
+    --branch-5: #6d28d9; --branch-6: #a16207; --branch-7: #b91c1c; --branch-8: #4d7c0f;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+/* scrollbars follow the theme tokens (the default light track was the white bar on dark pages) */
+html { background: var(--bg); scrollbar-color: var(--border) var(--bg); }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 var(--sans);
+  display: flex; flex-direction: column;
+}
+h1, h2, h3 { line-height: 1.25; margin: 0; }
+h1 { font-size: 20px; font-weight: 600; } h2 { font-size: 16px; font-weight: 600; } h3 { font-size: 14px; font-weight: 600; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+.muted { color: var(--muted); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.skip-link { position: absolute; left: -999px; } .skip-link:focus { left: 8px; top: 8px; z-index: 99; background: var(--surface); padding: 8px; }
+
+button, .btn {
+  font: inherit; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 12px;
+  cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn { height: 28px; }
+button:hover, .btn:hover { background: var(--surface-3); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--ok); color: var(--ok-ink); border-color: transparent; font-weight: 600; }
+.btn-primary:hover { background: var(--ok); filter: brightness(1.08); }
+.btn-primary:active { filter: brightness(.95); }
+.btn-primary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.btn-danger { color: var(--danger); }
+.btn-quiet { background: transparent; border-color: transparent; }
+.btn-icon { padding: 3px 8px; }
+/* inline SVG from components/icons.js: 16px, centred on the text line (the .btn gap supplies the 6px) */
+.icon { flex: none; vertical-align: middle; }
+
+/* pills: chips, tags and state labels share this shape */
+.chip {
+  display: inline-block; padding: 0 7px; border-radius: 2em; font-size: 12px; line-height: 18px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: var(--surface-3); color: var(--text); text-decoration: none; white-space: nowrap;
+}
+.chip-warn { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
+.chip-accent { background: var(--accent); color: var(--accent-ink); }
+/* sharing-level chips (repository rows, search results): tone from the token, 15% fill, 35% border */
+.chip-private { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.chip-team { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.chip-public { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

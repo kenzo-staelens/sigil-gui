@@ -1,0 +1,23 @@
+/* Account settings page: section nav, auto-saving preferences, sessions and tokens. */
+.account-side { position: sticky; top: 76px; }
+.section-nav { display: grid; gap: 2px; width: 100%; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--border); }
+.section-nav a { padding: 6px 10px; border-radius: var(--radius); color: var(--text); text-decoration: none; border-left: 2px solid transparent; }
+.section-nav a:hover { background: var(--surface-2); text-decoration: underline; }
+/* active section (aria-current="location" or "true"); the markup does not set it yet */
+.section-nav a[aria-current]:not([aria-current="false"]) { background: var(--surface-2); border-left-color: var(--accent); font-weight: 600; }
+.pref-field > label { display: flex; align-items: baseline; gap: 12px; }
+.pref-status { font-size: 12px; font-weight: 400; color: var(--ok); min-height: 1.2em; }
+.pref-status.error { color: var(--danger); }
+.field-bool.pref-field > label { display: inline-flex; }
+.session-head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.session-head p, .session-head h3 { margin: 0; }
+.row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.row-meta { font-size: 12px; }
+.token-example { margin: 0; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+dialog .error { color: var(--danger); font-size: 12px; }
+dialog .field-bool.pref-field { display: flex; }
+@media (max-width: 800px) {
+  .section-nav { display: none; }
+  .account-side { position: static; }
+}
+@media (max-width: 700px) { .session-head { grid-template-columns: 1fr; } .session-head > button, .session-head > a { justify-self: start; } .member-row { flex-wrap: wrap; } }

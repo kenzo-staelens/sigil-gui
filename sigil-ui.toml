@@ -1,0 +1,12 @@
+# sigil-ui settings. Precedence: command-line flag > SIGIL_UI_<NAME> env var > this file > default.
+
+host = "127.0.0.1"   # bind address; only change this together with accounts = true
+port = 8125
+data = "./data"      # repository folder, one sub-folder per sigil
+
+# Sign-in, owners, teams and sharing. This is what makes the Sign in / Admin / Share UI appear.
+accounts = true
+
+# Creates this admin on first start, only while there are no accounts yet. Change it, then
+# remove the line once the admin exists (and keep this file out of version control if you leave it).
+auth = "admin:change-me-please"

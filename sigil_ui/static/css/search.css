@@ -1,0 +1,35 @@
+/* Search page: filter rail (links, so every filter is a shareable URL) + results. */
+.search-rail { display: grid; gap: 20px; position: sticky; top: 12px; }
+.search-rail .facets { position: static; }
+a.facet { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid transparent; border-radius: 6px; color: var(--text); text-decoration: none; }
+a.facet:hover { background: var(--surface-2); text-decoration: underline; }
+a.facet[aria-current="true"] { background: var(--surface-2); border-color: var(--border); font-weight: 600; }
+a.facet > span:first-child { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.facet.is-context { color: var(--muted); }
+.repo-layout.no-rail { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 800px) {
+  .search-rail { position: static; gap: 8px; }
+  .search-rail .facets { grid-auto-flow: column; justify-content: start; overflow-x: auto; }
+}
+.team-result { align-items: center; }
+@media (max-width: 800px) {
+  .search-rail .facets h3 { display: block; align-self: center; margin: 0 8px 0 0; white-space: nowrap; }
+}
+
+/* Navbar suggestions (components/navbar-search.js): under the topbar field, same width, capped to the viewport. */
+.nav-suggest {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; margin: 0; padding: 4px; list-style: none;
+  max-height: min(70vh, 420px); overflow: auto; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.nav-suggest[hidden] { display: none; }
+.nav-suggest-group { padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
+.nav-suggest-row, .nav-suggest-all {
+  display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: 4px; cursor: pointer; color: var(--text);
+}
+.nav-suggest-row[aria-selected="true"], .nav-suggest-all[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.nav-suggest-main { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-suggest-sigil { font-family: var(--mono); font-size: 13px; }
+.nav-suggest-row .chip { flex: none; }
+.nav-suggest-all { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 4px 4px; }
+.nav-suggest-all[aria-selected="true"] { border-top-color: transparent; }

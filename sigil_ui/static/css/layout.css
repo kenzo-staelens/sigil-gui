@@ -1,0 +1,51 @@
+.topbar {
+  display: flex; align-items: center; gap: 24px; padding: 0 20px; min-height: 48px;
+  background: var(--topbar); border-bottom: 1px solid var(--border); flex: none;
+}
+.brand { font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: .02em; }
+.brand-mark { color: var(--accent); }
+.brand-sub { font-weight: 400; color: var(--muted); }
+/* top-level nav: the current page is marked by a 2px underline under the full bar height, not a filled pill */
+.topbar nav { display: flex; gap: 4px; align-self: stretch; }
+.topbar nav a { display: inline-flex; align-items: center; color: var(--muted); text-decoration: none; padding: 0 10px; border-bottom: 2px solid transparent; }
+.topbar nav a:hover { color: var(--text); text-decoration: underline; }
+.topbar nav a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+
+#app { flex: 1; min-height: 0; display: flex; flex-direction: column; outline: none; padding-bottom: 56px; /* toasts must never cover the bottom buttons */ }
+/* full-bleed pages (editor, Files, graph) own the whole window: no bottom safe area, and the toasts float above their bottom bar */
+#app:has(> .full-page) { padding-bottom: 0; }
+#app:has(> .full-page) ~ .toasts { bottom: 64px; }
+.page { padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; }
+.page-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head .lede { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.page-actions { margin-left: auto; display: flex; gap: 8px; }
+.toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+.empty {
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 48px 24px;
+  text-align: center; color: var(--muted); display: grid; gap: 12px; justify-items: center;
+}
+.banner { padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); margin-bottom: 12px; }
+.banner-error { border-color: var(--danger); color: var(--danger); }
+.banner-warn { border-color: var(--warn); }
+
+.full-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 380px; }
+.split > .pane-side { border-left: 1px solid var(--border); background: var(--surface); overflow: auto; padding: 16px; }
+.split > .pane-main { min-width: 0; position: relative; }
+@media (max-width: 900px) {
+  .split { grid-template-columns: 1fr; grid-template-rows: minmax(320px, 1fr) auto; }
+  .split > .pane-side { border-left: 0; border-top: 1px solid var(--border); max-height: 40vh; }
+  /* sigil editor: the canvas gets the whole area, the inspector is a bottom sheet opened by selecting a command */
+  .split.split-sheet { grid-template-rows: 1fr; position: relative; min-height: 420px; }
+  .split.split-sheet > .pane-side {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 65%; z-index: 5; display: none;
+    border-top: 1px solid var(--border);
+  }
+  .split.split-sheet.sheet-open > .pane-side { display: block; }
+}
+.sheet-close { display: none; float: right; margin: -6px -6px 0 8px; }
+@media (max-width: 900px) { .split-sheet .sheet-close { display: inline-flex; } }
+
+.account { display: flex; align-items: center; gap: 6px; }
+.account .chip { margin-left: 6px; }
+.groups { display: grid; gap: 28px; }

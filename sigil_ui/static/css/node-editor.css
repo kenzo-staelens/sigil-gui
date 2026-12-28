@@ -1,0 +1,108 @@
+.ne { position: relative; width: 100%; height: 100%; min-height: 320px; }
+.ne-viewport {
+  position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; outline-offset: -2px;
+  background-color: var(--bg);
+  /* one faint grid, no stronger every-4th line */
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--border) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 35%, transparent) 1px, transparent 1px);
+  background-size: calc(40px * var(--ne-zoom, 1)) calc(40px * var(--ne-zoom, 1));
+  background-position: var(--ne-x, 0) var(--ne-y, 0);
+}
+.ne-viewport.ne-panning { cursor: grabbing; }
+.ne-viewport.ne-connecting { cursor: crosshair; }
+.ne-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ne-edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+
+.ne-edge { fill: none; stroke: var(--muted); stroke-width: 2.5; }
+.ne-edge.ne-kind-tree { stroke: var(--kind-tree); }
+.ne-edge.ne-kind-inherit { stroke: var(--kind-inherit); stroke-dasharray: 7 4; }
+.ne-edge.ne-kind-dep { stroke: var(--kind-dep); }
+.ne-edge.ne-selected { stroke-width: 4.5; filter: drop-shadow(0 0 4px currentColor); }
+.ne-edge-error { stroke: var(--danger) !important; }
+.ne-preview { opacity: .7; }
+.ne-edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+
+.ne-node {
+  position: absolute; left: 0; top: 0; min-width: 200px; max-width: 280px; cursor: default;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  user-select: none;
+}
+.ne-node.ne-selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.ne-node-header {
+  display: flex; gap: 6px; align-items: center; padding: 7px 10px; font-weight: 600; cursor: grab;
+  background: color-mix(in srgb, var(--node-color, transparent) 20%, var(--surface-3));
+  border-radius: 7px 7px 0 0; border-bottom: 3px solid var(--node-color, var(--kind-tree));
+}
+.ne-node-header .chip { font-size: .68rem; margin-left: auto; background: var(--surface); }
+/* command names (the root's key too) are identifiers: mono */
+.ne-node-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 13px; }
+.ne-node-root .ne-node-header { border-bottom-color: var(--node-color, var(--accent)); }
+.ne-node-dependency .ne-node-header, .ne-node-sigil .ne-node-header { border-bottom-color: var(--node-color, var(--kind-dep)); }
+.ne-node-missing .ne-node-header { border-bottom-color: var(--warn); }
+.ne-ghost { border-style: dashed; }
+.ne-dim { opacity: .55; }
+.ne-node-body { padding: 6px 10px; font-size: 12px; color: var(--muted); }
+.ne-node-body div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ne-ports { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0 8px; }
+.ne-ports-col { display: grid; gap: 4px; align-content: start; }
+.ne-port-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.ne-port-row-in { margin-left: -7px; } .ne-port-row-out { margin-right: -7px; justify-content: flex-end; }
+.ne-port {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 3px solid var(--muted);
+  cursor: crosshair; flex: none;
+}
+.ne-port.ne-kind-tree { border-color: var(--kind-tree); }
+.ne-port.ne-kind-inherit { border-color: var(--kind-inherit); }
+.ne-port.ne-kind-dep { border-color: var(--kind-dep); }
+.ne-port:hover, .ne-port.ne-valid { background: currentColor; transform: scale(1.3); }
+.ne-port.ne-kind-tree:hover, .ne-port.ne-kind-tree.ne-valid { background: var(--kind-tree); }
+.ne-port.ne-kind-inherit:hover, .ne-port.ne-kind-inherit.ne-valid { background: var(--kind-inherit); }
+.ne-port.ne-kind-dep:hover, .ne-port.ne-kind-dep.ne-valid { background: var(--kind-dep); }
+
+/* top-right cluster, in order: Auto layout, zoom +/−/Fit, Show arguments toggle. All 28px tall on one centre line */
+.ne-controls {
+  position: absolute; top: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center;
+  max-width: calc(100% - 20px); pointer-events: none; /* only the controls themselves catch the pointer */
+  user-select: none;
+}
+.ne-controls > * { pointer-events: auto; }
+.ne-controls button {
+  width: 28px; height: 28px; min-width: 0; padding: 0; margin: 0; box-sizing: border-box; font-size: 14px; line-height: 1;
+  justify-content: center; background: var(--surface); border-color: var(--border);
+}
+.ne-controls .ne-icon { width: 14px; height: 14px; flex: none; }
+/* gesture hint: plain muted text at the bottom-left, no box, never takes the pointer (full text in its title) */
+.ne-hint {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; pointer-events: none; user-select: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; line-height: 1.4; color: var(--muted); opacity: .6;
+}
+
+/* path from root to the selected command */
+.ne-tracing .ne-node:not(.ne-trace) { opacity: .55; }
+.ne-tracing .ne-edge:not(.ne-trace):not(.ne-preview) { opacity: .3; }
+.ne-edge.ne-trace { stroke-width: 4.5; filter: drop-shadow(0 0 3px currentColor); }
+.ne-node.ne-trace { box-shadow: 0 0 0 2px var(--node-color, var(--accent)); }
+
+/* argument nodes (optional layer of the command graph) */
+.ne-edge.ne-kind-arg { stroke: var(--muted); stroke-dasharray: 2 5; stroke-width: 2; }
+.ne-port.ne-kind-arg { border-color: var(--muted); }
+.ne-port.ne-kind-arg:hover, .ne-port.ne-kind-arg.ne-valid { background: var(--muted); }
+.ne-node-argument { min-width: 160px; }
+.ne-node-argument .ne-node-header { font-weight: 500; font-family: var(--mono); font-size: 13px; }
+.ne-toggle {
+  display: inline-flex; height: 28px; box-sizing: border-box; gap: 6px; align-items: center; margin: 0; padding: 0 8px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px; line-height: 1; white-space: nowrap;
+  cursor: pointer; user-select: none; -webkit-user-select: none; caret-color: transparent;
+}
+.ne-toggle input { margin: 0; width: 14px; height: 14px; }
+
+/* focused dependency graph: the sigil the page is about */
+.ne-node.graph-focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.graph-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.graph-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--border); border-radius: 3px; }
+.graph-legend .lg-focus { border-color: var(--accent); background: var(--surface-2); }
+.graph-legend .lg-missing { border-style: dashed; border-color: var(--warn); }
+.graph-legend .lg-cycle { border-color: var(--danger); border-radius: 6px; }
+.split[hidden] { display: none; }
